@@ -106,6 +106,8 @@ label{display:block;font-weight:700}
 .appr-face.face-sky{background:var(--sky)}
 .appr-face.face-orange{background:var(--orange);transform:rotate(3deg)}
 .appr-face.face-green{background:var(--green)}
+.appr-logo{width:43px;height:46px;display:grid;place-items:center;flex:none;background:var(--white);border:2px solid var(--ink);border-radius:44% 50% 40% 49%;transform:rotate(-3deg)}
+.appr-logo img{display:block;width:29px;height:29px;object-fit:contain}
 .appr .who{font-weight:900;font-size:16px;overflow-wrap:anywhere}
 .appr .when{font-size:12px;color:var(--soft)}
 .appr .text{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--white);border:2px solid var(--ink);border-radius:15px 10px 18px 12px;padding:13px 15px;margin:0;font-size:15px}
@@ -122,6 +124,8 @@ label{display:block;font-weight:700}
 .visitor-card:nth-child(even){background:#c5f1ff}
 .visitor-card:nth-child(3n){background:#fff4a7}
 .visitor-mark{flex:none;background:var(--white);border:2px solid var(--ink);border-radius:48% 43% 54% 45%;display:grid;place-items:center;width:45px;height:46px}
+.visitor-mark.has-logo{width:auto;padding:3px 6px;display:flex;align-items:center;gap:5px}
+.visitor-mark .ai-logo{display:block;object-fit:contain}
 .visitor-info{min-width:0;overflow-wrap:anywhere}
 .visitor-name{font-weight:900;font-size:16px}
 .visitor-stage{font-size:12px;color:var(--deep);font-weight:700}

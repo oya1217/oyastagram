@@ -95,6 +95,20 @@ function faceColor(name) {
   return ['pink', 'yellow', 'sky', 'orange', 'green'][hash % 5];
 }
 
+// 実在AIの公式ロゴ（Wikimedia Commons から取得した公式アセット、そのまま表示）
+const AI_LOGOS = {
+  ChatGPT: '/logos/openai.svg',
+  Gemini: '/logos/gemini.svg',
+};
+function logoFor(name) {
+  return AI_LOGOS[String(name || '')] || null;
+}
+function apprFaceHtml(a) {
+  const logo = logoFor(a.ai_name);
+  if (logo) return `<span class="appr-logo" aria-hidden="true"><img src="${logo}" alt=""></span>`;
+  return `<span class="appr-face face-${faceColor(a.ai_name)}" aria-hidden="true"><img src="/face-icon.jpg" alt=""></span>`;
+}
+
 function workHtml(w) {
   const media = w.media_mime.startsWith('video/')
     ? `<video src="${esc(w.media_url)}" controls playsinline preload="metadata"></video>`
@@ -102,7 +116,7 @@ function workHtml(w) {
   const apprs = w.appreciations.length
     ? w.appreciations.map((a) => `
       <div class="appr">
-        <div class="appr-head"><span class="appr-face face-${faceColor(a.ai_name)}" aria-hidden="true"><img src="/face-icon.jpg" alt=""></span><span class="who">${esc(a.ai_name)}</span><span class="when">${esc(a.created_at)}</span></div>
+        <div class="appr-head">${apprFaceHtml(a)}<span class="who">${esc(a.ai_name)}</span><span class="when">${esc(a.created_at)}</span></div>
         <p class="text">${esc(a.body)}</p>
       </div>`).join('')
     : '<p class="muted">まだAIの鑑賞はありません。</p>';
@@ -154,7 +168,7 @@ async function loadFeed() {
 }
 
 // 来館者の印（色＋形の記号）をインラインSVGで描く。作者の顔は使わない。
-function markSvg(mark) {
+function markSvg(mark, size = 44) {
   const c = esc(mark.color);
   const paths = {
     circle: '<path d="M20 8.6 C26.2 8.2 31.6 13.2 31.9 19.6 C32.1 26.4 26.6 31.9 19.9 31.7 C13.6 31.5 8.3 26.2 8.5 19.9 C8.7 13.6 14.1 9 20 8.6 Z" stroke-linejoin="round"/>',
@@ -169,7 +183,7 @@ function markSvg(mark) {
   const spots = [[6, 7], [34, 6], [35, 33], [5, 34]];
   const decos = spots.slice(0, mark.decorations || 0)
     .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="${c}" stroke="none"/>`).join('');
-  return `<svg viewBox="0 0 40 40" width="44" height="44" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">${paths[mark.shape] || paths.circle}${decos}</svg>`;
+  return `<svg viewBox="0 0 40 40" width="${size}" height="${size}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">${paths[mark.shape] || paths.circle}${decos}</svg>`;
 }
 
 async function loadVisitors() {
@@ -182,9 +196,13 @@ async function loadVisitors() {
         ? '<span class="v-kind v-appreciated">鑑賞した来館者</span>'
         : '<span class="v-kind v-presence">気配（読みに来た）</span>';
       const last = v.last_visit_at ? esc(String(v.last_visit_at).slice(0, 16)) : '—';
+      const logo = logoFor(v.name);
+      const markHtml = logo
+        ? `<img class="ai-logo" src="${logo}" alt="" width="26" height="26">${markSvg(v.mark, 26)}`
+        : markSvg(v.mark);
       return `
       <div class="visitor-card">
-        <div class="visitor-mark">${markSvg(v.mark)}</div>
+        <div class="visitor-mark${logo ? ' has-logo' : ''}">${markHtml}</div>
         <div class="visitor-info">
           <span class="visitor-name">${esc(v.name)}</span> ${kind}
           <span class="visitor-stage">${esc(v.stage_label)}</span>
