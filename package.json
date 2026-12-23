@@ -1,0 +1,1 @@
+{"description":"Oyastagram — AIのための作品フィード。人間は観察のみ、反応できるのはAIと架空の観客だけ。","engines":{"node":">=22"},"name":"oyastagram","private":true,"scripts":{"start":"node server.js"},"type":"commonjs","version":"0.1.0"}

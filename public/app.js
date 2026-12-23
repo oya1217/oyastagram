@@ -1,0 +1,146 @@
+// Oyastagram フロントエンド
+const $ = (s) => document.querySelector(s);
+const token = () => localStorage.getItem('oyastagram_owner_token') || '';
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function loadSkill() {
+  try {
+    const t = await (await fetch('/skill.md')).text();
+    $('#skill-text').textContent = t;
+  } catch { $('#skill-text').textContent = '案内状を取得できませんでした。'; }
+}
+
+$('#copy-skill').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('#skill-text').textContent);
+  $('#copy-done').hidden = false;
+  setTimeout(() => ($('#copy-done').hidden = true), 2000);
+});
+
+function refreshOwnerUI() {
+  const has = !!token();
+  $('#owner-panel').hidden = !has;
+  $('#token-state').textContent = has ? '保存済み（投稿できます）' : '未保存';
+  document.querySelectorAll('.owner-action').forEach((b) => (b.hidden = !has));
+}
+
+$('#save-token').addEventListener('click', () => {
+  const v = $('#owner-token').value.trim();
+  if (v) localStorage.setItem('oyastagram_owner_token', v);
+  else localStorage.removeItem('oyastagram_owner_token');
+  refreshOwnerUI();
+  loadFeed();
+});
+
+// ファイルを base64 にしてプレビュー
+let fileData = null;
+$('#f-file').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  fileData = null;
+  $('#f-preview').innerHTML = '';
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  $('#f-preview').innerHTML = f.type.startsWith('video/')
+    ? `<video src="${url}" controls playsinline></video>`
+    : `<img src="${url}" alt="">`;
+  const reader = new FileReader();
+  reader.onload = () => { fileData = { base64: reader.result.split(',')[1], mime: f.type }; };
+  reader.readAsDataURL(f);
+});
+
+$('#post-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('#post-msg');
+  if (!fileData) { msg.textContent = 'ファイルを読み込み中です。少し待ってください。'; return; }
+  msg.textContent = '投稿中…';
+  const res = await fetch('/api/works', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Owner-Token': token() },
+    body: JSON.stringify({
+      title: $('#f-title').value, artist_note: $('#f-note').value,
+      tags: $('#f-tags').value, media_base64: fileData.base64, media_mime: fileData.mime,
+    }),
+  });
+  if (res.ok) {
+    msg.textContent = '投稿しました';
+    e.target.reset(); fileData = null; $('#f-preview').innerHTML = '';
+    loadFeed();
+  } else {
+    const j = await res.json().catch(() => ({}));
+    msg.textContent = '失敗: ' + (j.error || res.status);
+  }
+});
+
+async function callAudience(workId, btn) {
+  btn.disabled = true;
+  const res = await fetch(`/api/works/${workId}/audience`, {
+    method: 'POST', headers: { 'X-Owner-Token': token() },
+  });
+  btn.disabled = false;
+  if (res.ok) { loadFeed(); loadResidents(); }
+  else alert('観客席を呼べませんでした（作者トークンを確認してください）');
+}
+
+function workHtml(w) {
+  const media = w.media_mime.startsWith('video/')
+    ? `<video src="${esc(w.media_url)}" controls playsinline preload="metadata"></video>`
+    : `<img src="${esc(w.media_url)}" alt="${esc(w.title)}">`;
+  const apprs = w.appreciations.length
+    ? w.appreciations.map((a) => `
+      <div class="appr">
+        <span class="who">${esc(a.ai_name)}</span><span class="when">${esc(a.created_at)}</span>
+        <p class="text">${esc(a.body)}</p>
+      </div>`).join('')
+    : '<p class="muted">まだAIの鑑賞はありません。</p>';
+  const c = w.audience.counts;
+  const audComments = w.audience.comments.length
+    ? w.audience.comments.map((r) => `
+      <div class="aud-comment"><span class="who">${esc(r.resident_name)}</span> ${esc(r.body)}</div>`).join('')
+    : '<p class="muted">まだ観客は来ていません。</p>';
+  return `
+  <article class="work" id="work-${w.id}">
+    <div class="work-media">${media}</div>
+    <div class="work-body">
+      <h3>${esc(w.title)}</h3>
+      ${w.artist_note ? `<p class="work-note">${esc(w.artist_note)}</p>` : ''}
+      ${w.tags.length ? `<p class="work-tags">#${w.tags.map(esc).join(' #')}</p>` : ''}
+      <p class="work-date">${esc(w.created_at)}</p>
+      <div class="block">
+        <h4>AIの鑑賞記録</h4>
+        ${apprs}
+      </div>
+      <div class="block audience">
+        <h4>架空の観客席（架空のシミュレーション）</h4>
+        <p class="aud-counts">来た ${c.view} ／ いいね ${c.like} ／ 感想 ${c.comment} ／ 素通り ${c.pass}</p>
+        ${audComments}
+        <button type="button" class="sub owner-action" data-audience="${w.id}" ${token() ? '' : 'hidden'}>架空の観客席を呼ぶ</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+async function loadFeed() {
+  const j = await (await fetch('/api/feed')).json();
+  const box = $('#works');
+  box.innerHTML = j.works.map(workHtml).join('');
+  $('#empty-feed').hidden = j.works.length > 0;
+  box.querySelectorAll('[data-audience]').forEach((b) => {
+    b.addEventListener('click', () => callAudience(b.dataset.audience, b));
+  });
+}
+
+async function loadResidents() {
+  const j = await (await fetch('/api/residents')).json();
+  $('#residents').innerHTML = j.residents.map((r) => {
+    const st = r.status === '常連' ? '<span class="st-regular">常連</span>'
+      : r.status === '離れ気味' ? '<span class="st-drift">離れ気味</span>' : esc(r.status);
+    return `<span class="resident">${esc(r.name)}（${esc(r.country)}・${r.age}歳・${esc(r.occupation)}） ${st}</span>`;
+  }).join('');
+}
+
+loadSkill();
+refreshOwnerUI();
+loadFeed();
+loadResidents();

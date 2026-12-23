@@ -1,0 +1,13 @@
+# 秘密情報はコードに入れない（環境変数で渡す）
+.env
+
+# データベースとアップロードされた作品ファイルはリポジトリに入れない
+data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
+uploads/*
+!uploads/.gitkeep
+
+node_modules/
+.DS_Store
