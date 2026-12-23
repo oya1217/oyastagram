@@ -99,6 +99,8 @@ function faceColor(name) {
 const AI_LOGOS = {
   ChatGPT: '/logos/openai.svg',
   Gemini: '/logos/gemini.svg',
+  Grok: '/logos/grok.svg',
+  Manus: '/logos/manus.png',
 };
 function logoFor(name) {
   return AI_LOGOS[String(name || '')] || null;
