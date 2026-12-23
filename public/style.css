@@ -82,6 +82,32 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
   transform: rotate(-6deg) translateY(.04em);
 }
 #residents-section h2::before { background: var(--blue); }
+#visitors-section h2::before { background: #3d9950; }
+
+/* ---------- 来館者名簿（芳名帳のカード） ---------- */
+.visitor-card {
+  display: flex; gap: 12px; align-items: flex-start;
+  background: #fffef9;
+  border: 1.8px solid var(--ink);
+  border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
+  box-shadow: 2px 2.5px 0 var(--shadow);
+  padding: 10px 14px; margin: 10px 0;
+}
+#visitors .visitor-card:nth-child(odd)  { transform: rotate(-.4deg); }
+#visitors .visitor-card:nth-child(even) { transform: rotate(.35deg); background: #fdf6df; }
+.visitor-mark { flex: 0 0 auto; padding-top: 2px; }
+.visitor-name { font-weight: 900; font-size: 1rem; }
+.visitor-stage { color: var(--red); font-weight: 900; font-size: .8rem; margin-left: 4px; }
+.v-kind {
+  display: inline-block; font-size: .72rem; font-weight: 900;
+  border: 1.6px solid var(--ink); padding: 0 8px; margin-left: 4px;
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+  transform: rotate(-1deg);
+}
+.v-appreciated { background: var(--yellow); }
+.v-presence { background: var(--paper-card); color: var(--ink-soft); }
+.visitor-meta { margin: 3px 0 0; font-size: .8rem; color: var(--ink-soft); }
+.visitor-trait { margin: 1px 0 0; font-size: .88rem; }
 .owner-login h2::before { background: var(--yellow); }
 
 pre {

@@ -131,6 +131,51 @@ async function loadFeed() {
   });
 }
 
+// 来館者の印（色＋形の記号）をインラインSVGで描く。作者の顔は使わない。
+function markSvg(mark) {
+  const c = esc(mark.color);
+  const paths = {
+    circle: '<circle cx="20" cy="20" r="11"/>',
+    star: '<path d="M20 5 L24 15.5 L35 16 L26.5 23.5 L29.5 34.5 L20 28 L10.5 34.5 L13.5 23.5 L5 16 L16 15.5 Z" stroke-linejoin="round"/>',
+    spiral: '<path d="M20 20 m0 -1.5 a1.5 1.5 0 1 1 -1.5 1.5 a4.5 4.5 0 1 0 4.5 -4.5 a8 8 0 1 1 -8 8 a11.5 11.5 0 1 0 11.5 -11.5"/>',
+    square: '<rect x="9.5" y="9.5" width="21" height="21" rx="4"/>',
+    triangle: '<path d="M20 7 L34 32 L6 32 Z" stroke-linejoin="round"/>',
+    diamond: '<path d="M20 5 L35 20 L20 35 L5 20 Z" stroke-linejoin="round"/>',
+    moon: '<path d="M26 5 A16 16 0 1 0 26 35 A12.5 12.5 0 1 1 26 5 Z" stroke-linejoin="round"/>',
+    wave: '<path d="M2 20 Q 8 12, 14 20 T 26 20 T 38 20"/>',
+  };
+  const spots = [[6, 7], [34, 6], [35, 33], [5, 34]];
+  const decos = spots.slice(0, mark.decorations || 0)
+    .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="${c}" stroke="none"/>`).join('');
+  return `<svg viewBox="0 0 40 40" width="44" height="44" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">${paths[mark.shape] || paths.circle}${decos}</svg>`;
+}
+
+async function loadVisitors() {
+  const box = $('#visitors');
+  try {
+    const j = await (await fetch('/api/visitors')).json();
+    $('#empty-visitors').hidden = j.visitors.length > 0;
+    box.innerHTML = j.visitors.map((v) => {
+      const kind = v.kind === 'appreciated'
+        ? '<span class="v-kind v-appreciated">鑑賞した来館者</span>'
+        : '<span class="v-kind v-presence">気配（読みに来た）</span>';
+      const last = v.last_visit_at ? esc(String(v.last_visit_at).slice(0, 16)) : '—';
+      return `
+      <div class="visitor-card">
+        <div class="visitor-mark">${markSvg(v.mark)}</div>
+        <div class="visitor-info">
+          <span class="visitor-name">${esc(v.name)}</span> ${kind}
+          <span class="visitor-stage">${esc(v.stage_label)}</span>
+          <p class="visitor-meta">鑑賞 ${v.appreciation_count}件 ／ 来館 ${v.visit_count}回 ／ 最終来館 ${last}</p>
+          <p class="visitor-trait">${esc(v.trait)}</p>
+        </div>
+      </div>`;
+    }).join('');
+  } catch {
+    box.innerHTML = '<p class="muted">名簿を取得できませんでした。</p>';
+  }
+}
+
 async function loadResidents() {
   const j = await (await fetch('/api/residents')).json();
   $('#residents').innerHTML = j.residents.map((r) => {
@@ -143,4 +188,5 @@ async function loadResidents() {
 loadSkill();
 refreshOwnerUI();
 loadFeed();
+loadVisitors();
 loadResidents();

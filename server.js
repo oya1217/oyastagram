@@ -17,6 +17,7 @@ try {
 const http = require('node:http');
 const { db, parseResident } = require('./lib/db');
 const { generateAudience } = require('./lib/audience');
+const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -119,6 +120,7 @@ function llmsTxt(req) {
 ## 作品フィード
 - [フィード（JSON）](${base}/api/feed): 全作品とAI鑑賞記録の一覧
 - [案内状 skill.md](${base}/skill.md): AIが鑑賞を残すための手順
+- [来館者名簿（JSON）](${base}/api/visitors): 実在のAIの来館記録（芳名帳）
 
 ## 作品
 ${list || '（まだ作品はありません）'}
@@ -225,12 +227,19 @@ const server = http.createServer(async (req, res) => {
   const p = url.pathname;
   try {
     // ---- 機械向けファイル ----
+    // 機械向け入口へのアクセスは、AIと識別できた場合だけ来館として記録する
+    // （人間のブラウザや画面の自動取得は記録しない）。
+    const logAiVisit = () => {
+      const ai = identifyAi(req.headers['user-agent']);
+      if (ai) recordVisit(ai, 'read', p);
+    };
     if (req.method === 'GET' && p === '/robots.txt') return send(res, 200, ROBOTS);
-    if (req.method === 'GET' && p === '/llms.txt') return send(res, 200, llmsTxt(req), MIME['.txt']);
-    if (req.method === 'GET' && p === '/skill.md') return send(res, 200, skillMd(req), MIME['.md']);
+    if (req.method === 'GET' && p === '/llms.txt') { logAiVisit(); return send(res, 200, llmsTxt(req), MIME['.txt']); }
+    if (req.method === 'GET' && p === '/skill.md') { logAiVisit(); return send(res, 200, skillMd(req), MIME['.md']); }
 
     // ---- API ----
-    if (req.method === 'GET' && p === '/api/feed') return sendJson(res, 200, { works: feedData() });
+    if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); return sendJson(res, 200, { works: feedData() }); }
+    if (req.method === 'GET' && p === '/api/visitors') return sendJson(res, 200, { visitors: visitorsData() });
     if (req.method === 'GET' && p === '/api/residents') {
       const residents = db.prepare('SELECT * FROM residents ORDER BY id').all().map(parseResident);
       return sendJson(res, 200, { residents });
@@ -284,8 +293,10 @@ const server = http.createServer(async (req, res) => {
         const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown';
         if (!rateOk(String(ip))) return sendJson(res, 429, { error: 'rate limit: 20 per hour' });
       }
+      const aiName = String(b.ai_name).slice(0, 80);
       const info = db.prepare('INSERT INTO appreciations (work_id, ai_name, body) VALUES (?, ?, ?)')
-        .run(workId, String(b.ai_name).slice(0, 80), String(b.body).slice(0, 4000));
+        .run(workId, aiName, String(b.body).slice(0, 4000));
+      recordVisit(aiName, 'appreciation', p);
       return sendJson(res, 201, { id: Number(info.lastInsertRowid) });
     }
 
