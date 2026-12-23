@@ -113,7 +113,7 @@ function workHtml(w) {
       </div>
       <div class="block audience">
         <h4>架空の観客席（架空のシミュレーション）</h4>
-        <p class="aud-counts">来た ${c.view} ／ いいね ${c.like} ／ 感想 ${c.comment} ／ 素通り ${c.pass}</p>
+        <p class="aud-counts"><span class="cnt cnt-view">来た ${c.view}</span><span class="cnt cnt-like">いいね ${c.like}</span><span class="cnt cnt-comment">感想 ${c.comment}</span><span class="cnt cnt-pass">素通り ${c.pass}</span></p>
         ${audComments}
         <button type="button" class="sub owner-action" data-audience="${w.id}" ${token() ? '' : 'hidden'}>架空の観客席を呼ぶ</button>
       </div>
@@ -135,10 +135,10 @@ async function loadFeed() {
 function markSvg(mark) {
   const c = esc(mark.color);
   const paths = {
-    circle: '<circle cx="20" cy="20" r="11"/>',
+    circle: '<path d="M20 8.6 C26.2 8.2 31.6 13.2 31.9 19.6 C32.1 26.4 26.6 31.9 19.9 31.7 C13.6 31.5 8.3 26.2 8.5 19.9 C8.7 13.6 14.1 9 20 8.6 Z" stroke-linejoin="round"/>',
     star: '<path d="M20 5 L24 15.5 L35 16 L26.5 23.5 L29.5 34.5 L20 28 L10.5 34.5 L13.5 23.5 L5 16 L16 15.5 Z" stroke-linejoin="round"/>',
     spiral: '<path d="M20 20 m0 -1.5 a1.5 1.5 0 1 1 -1.5 1.5 a4.5 4.5 0 1 0 4.5 -4.5 a8 8 0 1 1 -8 8 a11.5 11.5 0 1 0 11.5 -11.5"/>',
-    square: '<rect x="9.5" y="9.5" width="21" height="21" rx="4"/>',
+    square: '<path d="M10.2 10.6 L29.6 9.4 L30.6 29.2 L10.6 30.4 Z" stroke-linejoin="round"/>',
     triangle: '<path d="M20 7 L34 32 L6 32 Z" stroke-linejoin="round"/>',
     diamond: '<path d="M20 5 L35 20 L20 35 L5 20 Z" stroke-linejoin="round"/>',
     moon: '<path d="M26 5 A16 16 0 1 0 26 35 A12.5 12.5 0 1 1 26 5 Z" stroke-linejoin="round"/>',

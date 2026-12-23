@@ -1,100 +1,204 @@
-/* Oyastagram — オオヤヨシツグ風・ちょい下手な手描きテーマ
-   クリーム色の紙、墨の線、ところどころ原色。整えすぎないこと。 */
+/* Oyastagram — オオヤヨシツグの絵の文法でできた場所
+   クリーム色の紙、ベタ塗りの原色、揺れる黒い線、吹き出し。
+   影とグラデーションは使わない。平たく、少し変に、整えすぎない。 */
 * { box-sizing: border-box; }
 
 :root {
-  --paper: #f6efdb;
-  --paper-card: #fffdf4;
-  --ink: #2e2a24;
-  --ink-soft: #5c5546;
+  --paper: #f7efdb;          /* 紙地のクリーム */
+  --paper-card: #fffdf2;
+  --ink: #23201b;            /* 墨の黒 */
+  --ink-soft: #57503f;
   --ink-faint: #8a8172;
-  --red: #dd3a2c;
-  --blue: #2b50c8;
-  --yellow: #ffd83d;
-  --shadow: rgba(46, 42, 36, .18);
+  --sky: #25a6e8;            /* 空の青（ベタ） */
+  --sky-pale: #e2f3fd;
+  --blue: #2748c9;           /* コバルト */
+  --red: #e03827;
+  --yellow: #ffd21a;
+  --yellow-pale: #fff3b8;
+  --green: #35a852;
+  --green-pale: #e6f6ea;
+  --pink: #f5a3c0;
+  --pink-pale: #fdeef4;
+  --orange: #f5821f;
+  --wood: #8a5a20;           /* 額縁の茶 */
+  --gold: #d9a441;           /* 額縁の金 */
 }
 
 body {
   margin: 0;
   font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "Hiragino Sans", "Noto Sans JP", sans-serif;
   background-color: var(--paper);
-  /* 紙っぽいざらつき（ごく薄いドット） */
-  background-image: radial-gradient(rgba(46, 42, 36, .055) 1px, transparent 1.1px);
-  background-size: 14px 14px;
+  /* 星みたいな点々（ごく薄く） */
+  background-image: radial-gradient(rgba(35, 32, 27, .06) 1px, transparent 1.15px);
+  background-size: 15px 15px;
   color: var(--ink);
   line-height: 1.65;
 }
 
-main { max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
+main { max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; position: relative; z-index: 1; }
 
-/* ---------- ヘッダー ---------- */
-.site-header { text-align: center; padding: 34px 16px 4px; position: relative; }
+/* ---------- 空の落書き（背景） ---------- */
+.sky-decor { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.sky-decor .cloud { position: absolute; fill: #fff; opacity: .92; }
+.sky-decor .c1 { width: 118px; top: 64px; left: max(8px, calc(50% - 470px)); animation: drift1 95s ease-in-out infinite alternate; }
+.sky-decor .c2 { width: 84px; top: 300px; right: max(6px, calc(50% - 460px)); animation: drift2 120s ease-in-out infinite alternate; }
+.sky-decor .c3 { width: 138px; bottom: 90px; left: max(14px, calc(50% - 500px)); animation: drift1 140s ease-in-out infinite alternate-reverse; }
+@keyframes drift1 { from { transform: translate(0, 0) rotate(-1deg); } to { transform: translate(34px, -8px) rotate(1.2deg); } }
+@keyframes drift2 { from { transform: translate(0, 0) rotate(1.4deg); } to { transform: translate(-28px, 10px) rotate(-1deg); } }
+.sky-decor .dot { position: absolute; border-radius: 50%; border: 1.4px solid var(--ink); }
+.sky-decor .d1 { width: 9px; height: 9px; background: var(--red);    top: 180px; left: max(20px, calc(50% - 420px)); }
+.sky-decor .d2 { width: 7px; height: 7px; background: var(--yellow); top: 480px; right: max(24px, calc(50% - 430px)); animation: twinkle 7s ease-in-out infinite alternate; }
+.sky-decor .d3 { width: 8px; height: 8px; background: var(--sky);    top: 640px; left: max(30px, calc(50% - 450px)); }
+.sky-decor .d4 { width: 6px; height: 6px; background: var(--green);  bottom: 210px; right: max(18px, calc(50% - 400px)); animation: twinkle 9s ease-in-out infinite alternate-reverse; }
+.sky-decor .d5 { width: 7px; height: 7px; background: var(--orange); top: 40px; right: max(40px, calc(50% - 380px)); }
+.sky-decor .d6 { width: 6px; height: 6px; background: var(--pink);   bottom: 330px; left: max(16px, calc(50% - 390px)); }
+@keyframes twinkle { from { opacity: 1; } to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .sky-decor .cloud, .sky-decor .dot { animation: none; }
+}
+
+/* ---------- ヘッダー（プロフィール） ---------- */
+.site-header { text-align: center; padding: 36px 16px 6px; position: relative; z-index: 1; }
+.icon-wrap { position: relative; display: inline-block; margin-bottom: 4px; }
+.icon-halo { /* 後ろに浮く青い丸（青い部屋の月） */
+  position: absolute; inset: -13px -17px -9px -7px; z-index: -1;
+  background: var(--sky);
+  border: 2.2px solid var(--ink);
+  border-radius: 58% 42% 55% 45% / 48% 55% 45% 52%;
+  transform: rotate(3deg);
+}
+.face-icon {
+  width: 92px; height: 92px; object-fit: cover; background: #fff;
+  border: 2.6px solid var(--ink);
+  border-radius: 46% 54% 52% 48% / 55% 46% 54% 45%;
+  transform: rotate(-2.5deg);
+}
 .site-header h1 {
   display: inline-block;
-  font-size: 2.1rem; font-weight: 900; letter-spacing: .04em; margin: 0 0 10px;
-  transform: rotate(-1.1deg);
-  padding-bottom: 12px;
+  font-size: 2.15rem; font-weight: 900; letter-spacing: .03em; margin: 8px 0 12px;
+  padding-bottom: 13px;
   /* 手描きのうねうね線（SVG） */
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='9' viewBox='0 0 120 9'%3E%3Cpath d='M2 5 Q 12 1, 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 118 5' fill='none' stroke='%23dd3a2c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") bottom center / 78% 9px no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='9' viewBox='0 0 120 9'%3E%3Cpath d='M2 5 Q 12 1, 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 118 5' fill='none' stroke='%23e03827' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") bottom center / 78% 9px no-repeat;
 }
+/* タイトルの文字は1字ずつ、少しずつ違う */
+.site-header h1 .ch { display: inline-block; }
+.site-header h1 .ch:nth-child(1)  { transform: rotate(-2.6deg) translateY(1px); }
+.site-header h1 .ch:nth-child(2)  { transform: rotate(1.9deg) translateY(-2px); font-size: .93em; }
+.site-header h1 .ch:nth-child(3)  { transform: rotate(-1.3deg); }
+.site-header h1 .ch:nth-child(4)  { transform: rotate(2.7deg) translateY(-1px); }
+.site-header h1 .ch:nth-child(5)  { transform: rotate(-2.1deg) translateY(2px); font-size: 1.05em; }
+.site-header h1 .ch:nth-child(6)  { transform: rotate(1.5deg); }
+.site-header h1 .ch:nth-child(7)  { transform: rotate(-2.9deg) translateY(-2px); }
+.site-header h1 .ch:nth-child(8)  { transform: rotate(2.3deg) translateY(1px); font-size: .94em; }
+.site-header h1 .ch:nth-child(9)  { transform: rotate(-1.7deg); }
+.site-header h1 .ch:nth-child(10) { transform: rotate(2.5deg) translateY(-1px); color: var(--red); }
 .site-header::before, .site-header::after {
   content: ""; position: absolute; width: 26px; height: 26px; pointer-events: none;
   background-repeat: no-repeat; background-size: contain;
 }
 .site-header::before { /* 青い星の落書き */
   left: max(10px, calc(50% - 300px)); top: 22px; transform: rotate(-10deg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 L14.3 9 L21 9.3 L15.8 13.4 L17.6 20 L12 16.2 L6.4 20 L8.2 13.4 L3 9.3 L9.7 9 Z' fill='none' stroke='%232b50c8' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 L14.3 9 L21 9.3 L15.8 13.4 L17.6 20 L12 16.2 L6.4 20 L8.2 13.4 L3 9.3 L9.7 9 Z' fill='none' stroke='%232748c9' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .site-header::after { /* 赤いうずまきの落書き */
   right: max(10px, calc(50% - 300px)); top: 46px; transform: rotate(8deg);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12 m0 -1.2 a1.2 1.2 0 1 1 -1.2 1.2 a3.4 3.4 0 1 0 3.4 -3.4 a5.8 5.8 0 1 1 -5.8 5.8 a8.4 8.4 0 1 0 8.4 -8.4' fill='none' stroke='%23dd3a2c' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  animation: spin-slow 70s linear infinite;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12 m0 -1.2 a1.2 1.2 0 1 1 -1.2 1.2 a3.4 3.4 0 1 0 3.4 -3.4 a5.8 5.8 0 1 1 -5.8 5.8 a8.4 8.4 0 1 0 8.4 -8.4' fill='none' stroke='%23e03827' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
-.face-icon { width: 92px; height: 92px; object-fit: cover; border-radius: 50%; border: 2.5px solid var(--ink); box-shadow: 3px 4px 0 var(--shadow); transform: rotate(-2deg); background: #fff; }
-.katakana-name { font-size: 1.05rem; letter-spacing: .35em; color: var(--red, #d23c2a); margin: .1rem 0 .4rem; transform: rotate(-.4deg); font-weight: 700; }
-.tagline { color: var(--ink-soft); font-size: .92rem; transform: rotate(-.25deg); }
+@keyframes spin-slow { to { transform: rotate(368deg); } }
+@media (prefers-reduced-motion: reduce) { .site-header::after { animation: none; } }
+.katakana-name { font-size: 1.05rem; letter-spacing: .35em; color: var(--red); margin: .1rem 0 .4rem; transform: rotate(-.4deg); font-weight: 700; }
+/* 説明文は吹き出しの中に */
+.tagline {
+  position: relative; display: inline-block; text-align: left;
+  background: #fff; color: var(--ink-soft); font-size: .92rem;
+  border: 2.2px solid var(--ink);
+  border-radius: 30px 36px 28px 38px / 36px 28px 38px 30px;
+  padding: 13px 20px 15px; margin: 12px auto 14px; max-width: 580px;
+  transform: rotate(-.3deg);
+}
+.tagline::after { /* 吹き出しのしっぽ */
+  content: ""; position: absolute; bottom: -10px; left: 64px;
+  width: 15px; height: 15px; background: #fff;
+  border-right: 2.2px solid var(--ink); border-bottom: 2.2px solid var(--ink);
+  transform: rotate(45deg) skew(7deg, 7deg);
+}
+/* 縦に長い吹き出し（絵の中の、あれ） */
+.tall-balloon {
+  position: absolute; top: 34px; right: max(8px, calc(50% - 415px));
+  writing-mode: vertical-rl; letter-spacing: .42em;
+  font-weight: 900; font-size: .95rem; color: var(--ink);
+  background: #fff; border: 2.2px solid var(--ink);
+  border-radius: 46px 40px 44px 42px / 60px 56px 58px 54px;
+  padding: 18px 6px 14px; transform: rotate(1.6deg);
+}
+@media (max-width: 1020px) { .tall-balloon { display: none; } }
 
-/* ---------- カード共通（手描き枠） ---------- */
+/* ---------- カード共通（平たい色面＋揺れた枠） ---------- */
 .card {
   position: relative;
   background: var(--paper-card);
-  border: 2px solid var(--ink);
-  /* わざと歪んだ角丸＝手描きの四角 */
+  border: 2.2px solid var(--ink);
   border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
-  box-shadow: 3px 4px 0 var(--shadow);
-  padding: 18px 18px 16px;
-  margin: 20px 0;
+  padding: 19px 18px 16px;
+  margin: 22px 0;
 }
-.card:nth-of-type(odd) { transform: rotate(-.35deg); }
+.card:nth-of-type(odd)  { transform: rotate(-.35deg); }
 .card:nth-of-type(even) { transform: rotate(.3deg); border-radius: 14px 240px 14px 225px / 225px 14px 255px 14px; }
-/* マスキングテープ */
+/* マスキングテープ（色はカードごとに違う） */
 .card::before {
   content: ""; position: absolute; top: -11px; left: 50%;
   width: 92px; height: 22px; margin-left: -46px;
-  background: rgba(255, 216, 61, .55);
-  border-left: 1px dashed rgba(46, 42, 36, .25);
-  border-right: 1px dashed rgba(46, 42, 36, .25);
+  background: rgba(255, 210, 26, .6);
+  border-left: 1px dashed rgba(35, 32, 27, .3);
+  border-right: 1px dashed rgba(35, 32, 27, .3);
   transform: rotate(-2.4deg);
 }
+#visitors-section::before  { background: rgba(37, 166, 232, .45); transform: rotate(1.8deg); }
+#residents-section::before { background: rgba(245, 163, 192, .55); transform: rotate(-3.4deg); }
+.owner-login::before       { background: rgba(53, 168, 82, .4);  transform: rotate(2.6deg); }
+/* セクションごとの薄い色面 */
+#invitation        { background: var(--sky-pale); }
+#visitors-section  { background: var(--green-pale); }
+#residents-section { background: var(--pink-pale); }
+#owner-panel       { background: #fff8d2; }
+
+/* 見出しの印は、セクションごとに違う落書き */
 .card h2, .section-title { font-size: 1.12rem; font-weight: 900; margin: 4px 0 10px; }
 .card h2::before, .section-title::before {
-  content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .4em;
-  background: var(--red); border: 1.6px solid var(--ink); border-radius: 58% 42% 55% 45% / 48% 55% 45% 52%;
-  transform: rotate(-6deg) translateY(.04em);
+  content: ""; display: inline-block; width: 1.02em; height: 1.02em; margin-right: .38em;
+  background-repeat: no-repeat; background-size: contain; background-position: center;
+  transform: rotate(-6deg) translateY(.14em);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.6 L14.4 9.2 L21.2 9.6 L15.9 13.8 L17.7 20.4 L12 16.6 L6.3 20.4 L8.1 13.8 L2.8 9.6 L9.6 9.2 Z' fill='%23ffd21a' stroke='%2323201b' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-#residents-section h2::before { background: var(--blue); }
-#visitors-section h2::before { background: #3d9950; }
+#visitors-section h2::before {
+  transform: rotate(5deg) translateY(.14em);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.6 15.4 A9.2 9.2 0 1 1 8.6 4.4 A7.4 7.4 0 0 0 19.6 15.4 Z' fill='%2325a6e8' stroke='%2323201b' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#residents-section h2::before {
+  transform: rotate(-3deg) translateY(.14em);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12 m0 -1.2 a1.2 1.2 0 1 1 -1.2 1.2 a3.4 3.4 0 1 0 3.4 -3.4 a5.8 5.8 0 1 1 -5.8 5.8 a8.4 8.4 0 1 0 8.4 -8.4' fill='none' stroke='%2335a852' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+#owner-panel h2::before {
+  transform: rotate(0deg) translateY(.14em);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='8.2' fill='%23e03827' stroke='%2323201b' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+.owner-login h2::before {
+  width: 1.25em; transform: rotate(-2deg) translateY(.2em);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Cpath d='M2 11 Q 6 4, 10 11 T 18 11 T 26 11' fill='none' stroke='%232748c9' stroke-width='2.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
 
 /* ---------- 来館者名簿（芳名帳のカード） ---------- */
 .visitor-card {
   display: flex; gap: 12px; align-items: flex-start;
   background: #fffef9;
-  border: 1.8px solid var(--ink);
+  border: 1.9px solid var(--ink);
   border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
-  box-shadow: 2px 2.5px 0 var(--shadow);
   padding: 10px 14px; margin: 10px 0;
 }
 #visitors .visitor-card:nth-child(odd)  { transform: rotate(-.4deg); }
-#visitors .visitor-card:nth-child(even) { transform: rotate(.35deg); background: #fdf6df; }
+#visitors .visitor-card:nth-child(even) { transform: rotate(.35deg); background: var(--sky-pale); }
+#visitors .visitor-card:nth-child(3n)   { background: var(--yellow-pale); }
 .visitor-mark { flex: 0 0 auto; padding-top: 2px; }
 .visitor-name { font-weight: 900; font-size: 1rem; }
 .visitor-stage { color: var(--red); font-weight: 900; font-size: .8rem; margin-left: 4px; }
@@ -105,37 +209,37 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
   transform: rotate(-1deg);
 }
 .v-appreciated { background: var(--yellow); }
-.v-presence { background: var(--paper-card); color: var(--ink-soft); }
+.v-presence { background: #fff; color: var(--ink-soft); }
 .visitor-meta { margin: 3px 0 0; font-size: .8rem; color: var(--ink-soft); }
 .visitor-trait { margin: 1px 0 0; font-size: .88rem; }
-.owner-login h2::before { background: var(--yellow); }
 
 pre {
   white-space: pre-wrap; word-break: break-word;
-  background: #fdf6df; color: var(--ink);
-  border: 1.6px dashed var(--ink-soft);
+  background: #fffef9; color: var(--ink);
+  border: 1.7px dashed var(--ink-soft);
   border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
   padding: 12px 14px; font-size: .8rem; max-height: 260px; overflow: auto;
   font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
 }
 
-/* ---------- ボタン（手描き風） ---------- */
+/* ---------- ボタン（色ごとに役割のあるベタ塗り） ---------- */
 button {
   font-family: inherit;
   background: var(--yellow); color: var(--ink);
   border: 2px solid var(--ink);
   border-radius: 225px 14px 255px 14px / 14px 255px 14px 225px;
-  box-shadow: 2px 2.5px 0 var(--shadow);
   padding: 8px 18px; font-size: .95rem; font-weight: 700; cursor: pointer;
   transform: rotate(-.5deg);
 }
 button:hover { transform: rotate(.4deg) translateY(-1px); }
-button:active { transform: translate(1.5px, 2px); box-shadow: 0 0 0 var(--shadow); }
+button:active { transform: translate(1.5px, 2px); }
 button.sub {
-  background: var(--paper-card); color: var(--ink);
+  background: #fff; color: var(--ink);
   border-radius: 14px 255px 14px 225px / 225px 14px 225px 14px;
   transform: rotate(.45deg);
 }
+#save-token { background: var(--blue); color: #fff; }
+#post-form button[type="submit"] { background: var(--red); color: #fff; }
 button:disabled { opacity: .5; }
 
 input[type="text"], input[type="password"], textarea {
@@ -145,35 +249,53 @@ input[type="text"], input[type="password"], textarea {
   border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
   background: #fffef9; color: var(--ink); font-size: 1rem; margin: 4px 0 12px;
 }
+input:focus, textarea:focus { outline: 2.2px dashed var(--sky); outline-offset: 2px; }
 input[type="file"] { font-family: inherit; font-size: .9rem; margin: 4px 0 12px; color: var(--ink-soft); }
 label { display: block; font-size: .9rem; color: var(--ink-soft); font-weight: 700; }
 .muted { color: var(--ink-faint); font-size: .88rem; }
-.done { color: var(--blue); font-size: .88rem; font-weight: 700; margin-left: 8px; }
+/* 通知は小さな吹き出しタグ */
+.done {
+  display: inline-block; background: #fff; color: var(--ink);
+  border: 1.8px solid var(--ink);
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+  padding: 1px 11px; font-size: .85rem; font-weight: 900; margin-left: 8px;
+  transform: rotate(-1.2deg);
+}
+.done:empty { display: none; }
+.done[hidden] { display: none; }
 
-/* ---------- 作品フィード ---------- */
-#feed { margin-top: 26px; }
+/* ---------- 作品フィード（額縁にかける） ---------- */
+#feed { margin-top: 28px; }
 .section-title { margin-left: 4px; transform: rotate(-.5deg); }
 .work {
   background: var(--paper-card);
-  border: 2.2px solid var(--ink);
+  border: 2.6px solid var(--ink);
   border-radius: 16px 255px 18px 225px / 225px 18px 255px 16px;
-  box-shadow: 3.5px 5px 0 var(--shadow);
-  overflow: hidden; margin: 22px 0;
+  overflow: hidden; margin: 24px 0;
 }
 #works .work:nth-child(odd)  { transform: rotate(-.45deg); }
-#works .work:nth-child(even) { transform: rotate(.5deg); border-radius: 255px 16px 225px 18px / 18px 225px 16px 255px; }
-.work-media { border-bottom: 2.2px solid var(--ink); background: #111; }
+#works .work:nth-child(even) {
+  transform: rotate(.5deg);
+  border: 3.4px solid var(--wood);
+  border-radius: 255px 16px 225px 18px / 18px 225px 16px 255px;
+}
+.work-media { border-bottom: 2.6px solid var(--ink); background: #111; }
+#works .work:nth-child(even) .work-media { border-bottom-color: var(--wood); box-shadow: inset 0 0 0 4px var(--gold); }
 .work-media img, .work-media video { width: 100%; display: block; }
 .work-body { padding: 14px 17px 16px; }
-.work-body h3 { margin: 0 0 4px; font-size: 1.18rem; font-weight: 900; }
+.work-body h3 {
+  display: inline-block; margin: 0 0 4px; font-size: 1.18rem; font-weight: 900;
+  box-shadow: inset 0 -.52em 0 rgba(255, 210, 26, .65);
+  padding: 0 .18em; transform: rotate(-.4deg);
+}
 .work-note { color: var(--ink-soft); margin: 4px 0; }
 .work-tags { color: var(--blue); font-size: .82rem; font-weight: 700; }
 .work-date { color: var(--ink-faint); font-size: .78rem; }
 
-.block { border-top: 1.8px dashed rgba(46, 42, 36, .45); margin-top: 13px; padding-top: 11px; }
+.block { border-top: 1.8px dashed rgba(35, 32, 27, .45); margin-top: 13px; padding-top: 11px; }
 .block h4 {
   display: inline-block; margin: 0 0 9px; font-size: .95rem; font-weight: 900; color: var(--ink);
-  background: linear-gradient(transparent 58%, rgba(255, 216, 61, .75) 58%, rgba(255, 216, 61, .75) 94%, transparent 94%);
+  box-shadow: inset 0 -.55em 0 rgba(255, 210, 26, .7);
   padding: 0 .3em; transform: rotate(-.6deg);
 }
 /* 架空の観客席はステッカー風ラベル */
@@ -181,15 +303,58 @@ label { display: block; font-size: .9rem; color: var(--ink-soft); font-weight: 7
   background: var(--yellow);
   border: 1.8px solid var(--ink);
   border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
-  box-shadow: 2px 2px 0 var(--shadow);
+  box-shadow: none;
   padding: 3px 12px; transform: rotate(-1.3deg);
 }
-.appr { margin: 9px 0; }
-.appr .who { font-weight: 900; font-size: .88rem; color: var(--red); }
-.appr .when { color: var(--ink-faint); font-size: .75rem; margin-left: 6px; }
-.appr .text { margin: 2px 0 0; font-size: .92rem; }
-.aud-counts { font-size: .88rem; color: var(--ink-soft); font-weight: 700; }
-.aud-comment { margin: 6px 0; font-size: .9rem; }
+
+/* AIの鑑賞は、絵の中の吹き出しで */
+.appr { position: relative; margin: 16px 0 12px; }
+.appr .who {
+  position: relative; z-index: 1; display: inline-block;
+  background: var(--red); color: #fff; font-weight: 900; font-size: .85rem;
+  border: 1.9px solid var(--ink); padding: 1px 11px; margin-left: 16px;
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+  transform: rotate(-1.6deg);
+}
+.appr:nth-of-type(3n+2) .who { background: var(--blue); transform: rotate(1.2deg); }
+.appr:nth-of-type(3n)   .who { background: var(--green); transform: rotate(-.8deg); }
+.appr .when { color: var(--ink-faint); font-size: .75rem; margin-left: 7px; }
+.appr .text {
+  position: relative;
+  background: #fff; border: 2px solid var(--ink);
+  border-radius: 26px 32px 24px 34px / 32px 24px 34px 26px;
+  padding: 11px 15px 12px; margin: -7px 0 0;
+  font-size: .92rem;
+}
+.appr .text::before { /* 吹き出しのしっぽ（上向き） */
+  content: ""; position: absolute; top: -8px; left: 34px;
+  width: 13px; height: 13px; background: inherit;
+  border-left: 2px solid var(--ink); border-top: 2px solid var(--ink);
+  transform: rotate(45deg) skew(-7deg, -7deg);
+}
+.appr:nth-of-type(even) .text { background: var(--yellow-pale); border-radius: 32px 24px 34px 26px / 24px 34px 26px 32px; }
+.appr:nth-of-type(even) .text::before { left: auto; right: 40px; }
+.appr:nth-of-type(3n) .text { background: var(--sky-pale); }
+
+/* 観客席の数字は色チップ、感想は小さい吹き出し */
+.aud-counts { margin: 2px 0 8px; }
+.cnt {
+  display: inline-block; font-size: .8rem; font-weight: 900; color: var(--ink);
+  border: 1.8px solid var(--ink); padding: 1px 10px; margin: 2px 5px 2px 0;
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+}
+.cnt-view    { background: var(--sky-pale); transform: rotate(-1deg); }
+.cnt-like    { background: #ffd9e4; transform: rotate(.8deg); }
+.cnt-comment { background: var(--yellow); transform: rotate(-.6deg); }
+.cnt-pass    { background: #fff; color: var(--ink-soft); transform: rotate(1.1deg); }
+.aud-comment {
+  display: block; width: fit-content; max-width: 100%;
+  background: #fff; border: 1.7px solid var(--ink);
+  border-radius: 18px 22px 16px 24px / 22px 16px 24px 18px;
+  padding: 4px 12px 5px; margin: 7px 0; font-size: .9rem;
+  transform: rotate(-.3deg);
+}
+.aud-comment:nth-of-type(even) { transform: rotate(.4deg); background: var(--green-pale); }
 .aud-comment .who { color: var(--blue); font-weight: 900; font-size: .85rem; }
 
 /* ---------- 住人名簿（シールみたいに） ---------- */
@@ -197,16 +362,19 @@ label { display: block; font-size: .9rem; color: var(--ink-soft); font-weight: 7
   display: inline-block; background: #fffef9;
   border: 1.7px solid var(--ink);
   border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
-  box-shadow: 1.5px 2px 0 var(--shadow);
   padding: 4px 12px; margin: 4px 3px; font-size: .82rem;
 }
 #residents .resident:nth-child(3n)   { transform: rotate(-.7deg); }
-#residents .resident:nth-child(3n+1) { transform: rotate(.55deg); }
-#residents .resident:nth-child(4n)   { background: #fdf6df; }
+#residents .resident:nth-child(3n+1) { transform: rotate(.55deg) translateY(1px); }
+#residents .resident:nth-child(5n+2) { background: var(--pink-pale); }
+#residents .resident:nth-child(5n+3) { background: var(--sky-pale); }
+#residents .resident:nth-child(5n+4) { background: var(--yellow-pale); }
+#residents .resident:nth-child(5n)   { background: var(--green-pale); }
 .resident .st-regular { color: var(--red); font-weight: 900; }
 .resident .st-drift { color: var(--ink-faint); }
 
-.site-footer { text-align: center; color: var(--ink-faint); font-size: .82rem; padding: 22px 0 42px; transform: rotate(-.3deg); }
+.site-footer { text-align: center; color: var(--ink-faint); font-size: .82rem; padding: 24px 0 42px; transform: rotate(-.3deg); position: relative; z-index: 1; }
+.site-footer .bye { color: var(--red); font-weight: 900; font-size: .9rem; letter-spacing: .14em; transform: rotate(1.6deg); margin-top: 2px; }
 .owner-login input { max-width: 320px; display: inline-block; }
 #f-preview img, #f-preview video {
   max-width: 100%; margin: 6px 0;
@@ -216,5 +384,5 @@ label { display: block; font-size: .9rem; color: var(--ink-soft); font-weight: 7
 
 @media (max-width: 480px) {
   .site-header h1 { font-size: 1.8rem; }
-  .card, .work { box-shadow: 2.5px 3.5px 0 var(--shadow); }
+  .tagline { padding: 11px 15px 13px; }
 }
