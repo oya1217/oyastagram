@@ -19,6 +19,7 @@ const store = require('./lib/store');
 const { parseResident } = store;
 const { generateAudience } = require('./lib/audience');
 const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
+const { pokeResidentLife } = require('./lib/resident_life');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -235,9 +236,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/skill.md') { logAiVisit(); return send(res, 200, skillMd(req), MIME['.md']); }
 
     // ---- API ----
-    if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); return sendJson(res, 200, { works: await feedData() }); }
-    if (req.method === 'GET' && p === '/api/visitors') return sendJson(res, 200, { visitors: await visitorsData() });
+    if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }
+    if (req.method === 'GET' && p === '/api/visitors') { pokeResidentLife(); return sendJson(res, 200, { visitors: await visitorsData() }); }
     if (req.method === 'GET' && p === '/api/residents') {
+      pokeResidentLife();
       const residents = (await store.listResidentsRaw()).map(parseResident);
       return sendJson(res, 200, { residents });
     }
@@ -324,6 +326,8 @@ store.init()
     server.listen(PORT, () => {
       console.log(`Oyastagram is running: http://localhost:${PORT}`);
       if (!OWNER_TOKEN) console.log('警告: OWNER_TOKEN が未設定です。投稿・記録・観客席の呼び出しはできません。');
+      // 起動時にも、空いていた時間分の住人の活動を進めておく
+      pokeResidentLife();
     });
   })
   .catch((e) => {
