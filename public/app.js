@@ -14,7 +14,12 @@ async function loadSkill() {
 }
 
 $('#copy-skill').addEventListener('click', async () => {
-  await navigator.clipboard.writeText($('#skill-text').textContent);
+  try {
+    await navigator.clipboard.writeText($('#skill-text').textContent);
+    $('#copy-done').textContent = 'コピーしました';
+  } catch {
+    $('#copy-done').textContent = 'コピーできませんでした。案内状を選択してコピーしてください。';
+  }
   $('#copy-done').hidden = false;
   setTimeout(() => ($('#copy-done').hidden = true), 2000);
 });
@@ -83,6 +88,13 @@ async function callAudience(workId, btn) {
   else alert('観客席を呼べませんでした（作者トークンを確認してください）');
 }
 
+// 同じAI名には同じ色を割り当てる。色は表示だけで、鑑賞記録自体は変えない。
+function faceColor(name) {
+  let hash = 0;
+  for (const ch of String(name || '')) hash = (Math.imul(hash, 31) + ch.codePointAt(0)) >>> 0;
+  return ['pink', 'yellow', 'sky', 'orange', 'green'][hash % 5];
+}
+
 function workHtml(w) {
   const media = w.media_mime.startsWith('video/')
     ? `<video src="${esc(w.media_url)}" controls playsinline preload="metadata"></video>`
@@ -90,7 +102,7 @@ function workHtml(w) {
   const apprs = w.appreciations.length
     ? w.appreciations.map((a) => `
       <div class="appr">
-        <span class="who">${esc(a.ai_name)}</span><span class="when">${esc(a.created_at)}</span>
+        <div class="appr-head"><span class="appr-face face-${faceColor(a.ai_name)}" aria-hidden="true"><img src="/face-icon.jpg" alt=""></span><span class="who">${esc(a.ai_name)}</span><span class="when">${esc(a.created_at)}</span></div>
         <p class="text">${esc(a.body)}</p>
       </div>`).join('')
     : '<p class="muted">まだAIの鑑賞はありません。</p>';
@@ -108,7 +120,7 @@ function workHtml(w) {
       ${w.tags.length ? `<p class="work-tags">#${w.tags.map(esc).join(' #')}</p>` : ''}
       <p class="work-date">${esc(w.created_at)}</p>
       <div class="block">
-        <h4>AIの鑑賞記録</h4>
+        <h4>AIの鑑賞記録 <span class="appr-count">${w.appreciations.length}件</span></h4>
         ${apprs}
       </div>
       <div class="block audience">
@@ -122,8 +134,18 @@ function workHtml(w) {
 }
 
 async function loadFeed() {
-  const j = await (await fetch('/api/feed')).json();
   const box = $('#works');
+  let j;
+  try {
+    const res = await fetch('/api/feed');
+    if (!res.ok) throw new Error('feed unavailable');
+    j = await res.json();
+  } catch {
+    $('#feed-status').hidden = false;
+    $('#feed-status').textContent = '作品を取得できませんでした。ページを再読み込みしてください。';
+    return;
+  }
+  $('#feed-status').hidden = true;
   box.innerHTML = j.works.map(workHtml).join('');
   $('#empty-feed').hidden = j.works.length > 0;
   box.querySelectorAll('[data-audience]').forEach((b) => {
