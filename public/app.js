@@ -2,6 +2,41 @@
 const $ = (s) => document.querySelector(s);
 const token = () => localStorage.getItem('oyastagram_owner_token') || '';
 
+// ---- 昼と夜: 見る人の端末の時刻で、美術館の空を変える ----
+function phaseForHour(h) {
+  if (h >= 5 && h < 10) return { key: 'morning', label: 'いまは朝の美術館です' };
+  if (h >= 10 && h < 16) return { key: 'day', label: 'いまは昼の美術館です' };
+  if (h >= 16 && h < 19) return { key: 'evening', label: 'いまは夕方の美術館です' };
+  if (h >= 19 && h < 23) return { key: 'night', label: 'いまは夜の美術館です' };
+  return { key: 'deep', label: 'いまは深夜の美術館です' };
+}
+function applyPhase() {
+  const ph = phaseForHour(new Date().getHours());
+  document.documentElement.dataset.phase = ph.key;
+  const el = $('#phase-label');
+  if (el) el.textContent = ph.label;
+}
+applyPhase();
+setInterval(applyPhase, 10 * 60 * 1000);
+
+// SQLite の 'YYYY-MM-DD HH:MM:SS'（UTC）と Supabase の ISO 文字列の両方を読む
+function parseTs(s) {
+  if (!s) return null;
+  let t = String(s);
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(t)) t = t.replace(' ', 'T') + 'Z';
+  const ms = Date.parse(t);
+  return Number.isNaN(ms) ? null : ms;
+}
+function hashStr(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+function hash01(n) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -111,6 +146,39 @@ function apprFaceHtml(a) {
   return `<span class="appr-face face-${faceColor(a.ai_name)}" aria-hidden="true"><img src="/face-icon.jpg" alt=""></span>`;
 }
 
+// ---- 作品の前の気配: その作品に最近反応した人を、記録から小さく並べる ----
+const DOT_COLORS = { pink: '#f6a6c5', yellow: '#ffe433', sky: '#00bde9', orange: '#ff9423', green: '#26a66d' };
+const RESIDENT_SHAPES = ['circle', 'star', 'spiral', 'square', 'triangle', 'diamond', 'moon', 'wave'];
+const RESIDENT_COLORS = ['#ef322f', '#2349c7', '#26a66d', '#ff9423', '#f6a6c5', '#00bde9', '#e8b800'];
+function residentMark(name) {
+  const h = hashStr(String(name || ''));
+  return { shape: RESIDENT_SHAPES[h % RESIDENT_SHAPES.length], color: RESIDENT_COLORS[Math.floor(h / 7) % RESIDENT_COLORS.length], decorations: 0 };
+}
+const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
+function presenceHtml(w) {
+  const seen = new Map();
+  const push = (name, kind, at) => {
+    if (!name) return;
+    const t = parseTs(at) || 0;
+    const cur = seen.get(name);
+    if (!cur || t > cur.at) seen.set(name, { name, kind, at: t });
+  };
+  for (const a of w.appreciations) push(a.ai_name, 'ai', a.created_at);
+  for (const r of (w.audience.recent || w.audience.comments || [])) push(r.resident_name, 'resident', r.created_at);
+  const now = Date.now();
+  const list = [...seen.values()]
+    .filter((p) => p.at && now - p.at < RECENT_MS)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 6);
+  if (!list.length) return '';
+  const chips = list.map((p, i) => {
+    const color = p.kind === 'ai' ? DOT_COLORS[faceColor(p.name)] : residentMark(p.name).color;
+    const fic = p.kind === 'resident' ? '<span class="p-fic">架空</span>' : '';
+    return `<span class="p-chip p-${p.kind}"><span class="p-dot" style="background:${color};animation-delay:${(i * 0.4).toFixed(1)}s"></span>${esc(p.name)}${fic}</span>`;
+  }).join('');
+  return `<div class="presence"><span class="presence-label">最近この作品の前にいた人（来館の記録より）</span><span class="presence-chips">${chips}</span></div>`;
+}
+
 function workHtml(w) {
   const media = w.media_mime.startsWith('video/')
     ? `<video src="${esc(w.media_url)}" controls playsinline preload="metadata"></video>`
@@ -135,6 +203,7 @@ function workHtml(w) {
       ${w.artist_note ? `<p class="work-note">${esc(w.artist_note)}</p>` : ''}
       ${w.tags.length ? `<p class="work-tags">#${w.tags.map(esc).join(' #')}</p>` : ''}
       <p class="work-date">${esc(w.created_at)}</p>
+      ${presenceHtml(w)}
       <div class="block">
         <h4>AIの鑑賞記録 <span class="appr-count">${w.appreciations.length}件</span></h4>
         ${apprs}
@@ -227,8 +296,52 @@ async function loadResidents() {
   }).join('');
 }
 
+// ---- 美術館の広間: 最近の来館記録から再現した風景（実在のAI＋架空の住人） ----
+async function loadHall() {
+  const box = $('#hall');
+  if (!box) return;
+  try {
+    const [vj, rj] = await Promise.all([
+      (await fetch('/api/visitors')).json(),
+      (await fetch('/api/residents')).json(),
+    ]);
+    const now = Date.now();
+    const people = [];
+    for (const v of vj.visitors || []) {
+      const at = parseTs(v.last_visit_at);
+      if (at && now - at < RECENT_MS) people.push({ name: v.name, kind: 'ai', mark: v.mark, at });
+    }
+    const recentResidents = (rj.residents || [])
+      .map((r) => ({ name: r.name, kind: 'resident', mark: residentMark(r.name), at: parseTs(r.last_seen_at) }))
+      .filter((p) => p.at && now - p.at < RECENT_MS)
+      .sort((a, b) => b.at - a.at)
+      .slice(0, 8);
+    people.push(...recentResidents);
+    people.sort((a, b) => b.at - a.at);
+    const list = people.slice(0, 14);
+    if (!list.length) {
+      box.innerHTML = '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに印が現れます。</p>';
+      return;
+    }
+    box.innerHTML = list.map((p) => {
+      const h = hashStr(p.name + ':' + p.kind);
+      const left = 2 + (h % 86);
+      const top = 6 + (Math.floor(h / 89) % 58);
+      const dx = Math.round((hash01(h) - 0.5) * 44);
+      const dy = Math.round((hash01(h + 17) - 0.5) * 26);
+      const dur = (8 + hash01(h + 31) * 9).toFixed(1);
+      const delay = (-hash01(h + 47) * 10).toFixed(1);
+      const when = new Date(p.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
+      return `<span class="hall-chip hall-${p.kind}" style="left:${left}%;top:${top}%;--dx:${dx}px;--dy:${dy}px;--dur:${dur}s;--delay:${delay}s" title="${esc(p.name)}（${p.kind === 'ai' ? '実在のAI' : '架空の住人'}・最終来館 ${when}）">${markSvg(p.mark, 26)}<span class="hall-name">${esc(p.name)}</span></span>`;
+    }).join('');
+  } catch {
+    box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
+  }
+}
+
 loadSkill();
 refreshOwnerUI();
 loadFeed();
 loadVisitors();
 loadResidents();
+loadHall();

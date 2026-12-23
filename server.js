@@ -95,7 +95,16 @@ async function feedData() {
       media_mime: w.media_mime,
       created_at: w.created_at,
       appreciations,
-      audience: { counts, comments: reactions.filter((r) => r.kind === 'comment') },
+      audience: {
+        counts,
+        comments: reactions.filter((r) => r.kind === 'comment'),
+        // 作品の前の「気配」表示用: 種類を問わず最近の反応（新しい順・最大12件）。
+        // 追加フィールドのみで、既存の comments / counts の形は変えない。
+        recent: [...reactions]
+          .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+          .slice(0, 12)
+          .map((r) => ({ resident_name: r.resident_name, kind: r.kind, created_at: r.created_at })),
+      },
     });
   }
   return out;
