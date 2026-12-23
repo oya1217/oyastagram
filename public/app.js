@@ -155,6 +155,42 @@ function residentMark(name) {
   return { shape: RESIDENT_SHAPES[h % RESIDENT_SHAPES.length], color: RESIDENT_COLORS[Math.floor(h / 7) % RESIDENT_COLORS.length], decorations: 0 };
 }
 const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
+
+// ---- 人型フィギュア: 名前から決まる色・頭の大きさ・小物。顔は完全に無地 ----
+// 作者の顔キャラクターは描かない。汎用の「来館者」のシルエットとして描く。
+const FIGURE_HATS = ['#ef322f', '#2349c7', '#26a66d', '#ff9423', '#f6a6c5', '#ffe433'];
+function personColor(name, kind) {
+  return kind === 'ai' ? DOT_COLORS[faceColor(name)] : residentMark(name).color;
+}
+function figureSvg(name, kind, height = 44) {
+  const color = personColor(name, kind);
+  const h = hashStr(String(name || '') + ':' + kind);
+  const rx = 7.3 + hash01(h + 5) * 1.9;           // 頭の横幅
+  const ry = rx * (1.08 + hash01(h + 9) * 0.14);   // 頭の縦幅
+  const cy = 2.5 + ry;                             // 頭の中心
+  const shoulderY = cy + ry + 2.2;
+  const hipY = 49;
+  const lean = (hash01(h + 13) - 0.5) * 2;         // 体の傾き（度）
+  const acc = Math.floor(hash01(h + 21) * 4);      // 0:なし 1:帽子 2:かばん 3:キャップ
+  const dash = kind === 'resident' ? ' stroke-dasharray="4.6 3.4"' : '';
+  const ink = '#161b20';
+  const w = Math.round(height * 40 / 64);
+  const legs = `<path d="M16.2 ${hipY} L15.4 59.8 M23.8 ${hipY} L24.6 59.8" stroke="${ink}" stroke-width="3.4" stroke-linecap="round" fill="none"/>`;
+  const body = `<path d="M${(20 - rx - 1.6).toFixed(1)} ${shoulderY.toFixed(1)} C${(20 - rx - 2.4).toFixed(1)} ${(shoulderY + 9).toFixed(1)} ${(20 - rx - 1).toFixed(1)} ${(hipY - 5).toFixed(1)} ${(20 - rx + 0.6).toFixed(1)} ${hipY} L${(20 + rx - 0.6).toFixed(1)} ${hipY} C${(20 + rx + 1).toFixed(1)} ${(hipY - 5).toFixed(1)} ${(20 + rx + 2.4).toFixed(1)} ${(shoulderY + 9).toFixed(1)} ${(20 + rx + 1.6).toFixed(1)} ${shoulderY.toFixed(1)} C${(20 + rx * 0.4).toFixed(1)} ${(shoulderY - 2.6).toFixed(1)} ${(20 - rx * 0.4).toFixed(1)} ${(shoulderY - 2.6).toFixed(1)} ${(20 - rx - 1.6).toFixed(1)} ${shoulderY.toFixed(1)} Z" fill="${color}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"${dash}/>`;
+  const head = `<ellipse cx="20" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="#fffefa" stroke="${ink}" stroke-width="2.3"${dash}/>`;
+  let accSvg = '';
+  if (acc === 1) { // 山型の帽子
+    let hatColor = FIGURE_HATS[Math.floor(h / 11) % FIGURE_HATS.length];
+    if (hatColor === color) hatColor = FIGURE_HATS[(Math.floor(h / 11) + 1) % FIGURE_HATS.length];
+    accSvg = `<path d="M${(20 - rx - 0.6).toFixed(1)} ${(cy - ry * 0.28).toFixed(1)} A ${(rx + 0.6).toFixed(1)} ${(ry * 0.92).toFixed(1)} 0 0 1 ${(20 + rx + 0.6).toFixed(1)} ${(cy - ry * 0.28).toFixed(1)} Z" fill="${hatColor}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"${dash}/>`;
+  } else if (acc === 2) { // かばん
+    accSvg = `<path d="M${(20 + rx + 1.2).toFixed(1)} ${(shoulderY + 3).toFixed(1)} C${(20 + rx + 4.4).toFixed(1)} ${(shoulderY + 8).toFixed(1)} ${(20 + rx + 4.8).toFixed(1)} ${(shoulderY + 12).toFixed(1)} ${(20 + rx + 4.6).toFixed(1)} ${(shoulderY + 15).toFixed(1)}" fill="none" stroke="${ink}" stroke-width="1.8"/><rect x="${(20 + rx + 0.4).toFixed(1)}" y="${(shoulderY + 14).toFixed(1)}" width="9" height="10.5" rx="2.6" fill="#fffefa" stroke="${ink}" stroke-width="2"${dash}/>`;
+  } else if (acc === 3) { // キャップ（つばつき）
+    accSvg = `<path d="M${(20 - rx).toFixed(1)} ${(cy - ry * 0.22).toFixed(1)} A ${rx.toFixed(1)} ${(ry * 0.85).toFixed(1)} 0 0 1 ${(20 + rx).toFixed(1)} ${(cy - ry * 0.22).toFixed(1)} Z" fill="${color}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"${dash}/><path d="M${(20 + rx - 1).toFixed(1)} ${(cy - ry * 0.22).toFixed(1)} L${(20 + rx + 6.5).toFixed(1)} ${(cy - ry * 0.05).toFixed(1)}" stroke="${ink}" stroke-width="2.4" stroke-linecap="round"/>`;
+  }
+  return `<svg class="fig-svg" viewBox="0 0 40 64" width="${w}" height="${height}" style="transform:rotate(${lean.toFixed(1)}deg)" aria-hidden="true">${legs}${body}${head}${accSvg}</svg>`;
+}
+
 function presenceHtml(w) {
   const seen = new Map();
   const push = (name, kind, at) => {
@@ -172,9 +208,8 @@ function presenceHtml(w) {
     .slice(0, 6);
   if (!list.length) return '';
   const chips = list.map((p, i) => {
-    const color = p.kind === 'ai' ? DOT_COLORS[faceColor(p.name)] : residentMark(p.name).color;
     const fic = p.kind === 'resident' ? '<span class="p-fic">架空</span>' : '';
-    return `<span class="p-chip p-${p.kind}"><span class="p-dot" style="background:${color};animation-delay:${(i * 0.4).toFixed(1)}s"></span>${esc(p.name)}${fic}</span>`;
+    return `<span class="p-chip p-${p.kind}"><span class="p-fig" style="animation-delay:${(i * 0.4).toFixed(1)}s">${figureSvg(p.name, p.kind, 23)}</span>${esc(p.name)}${fic}</span>`;
   }).join('');
   return `<div class="presence"><span class="presence-label">最近この作品の前にいた人（来館の記録より）</span><span class="presence-chips">${chips}</span></div>`;
 }
@@ -320,19 +355,22 @@ async function loadHall() {
     people.sort((a, b) => b.at - a.at);
     const list = people.slice(0, 14);
     if (!list.length) {
-      box.innerHTML = '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに印が現れます。</p>';
+      box.innerHTML = '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
       return;
     }
     box.innerHTML = list.map((p) => {
       const h = hashStr(p.name + ':' + p.kind);
-      const left = 2 + (h % 86);
-      const top = 6 + (Math.floor(h / 89) % 58);
+      const left = 2 + (h % 82);
+      const top = 6 + (Math.floor(h / 89) % 50);
       const dx = Math.round((hash01(h) - 0.5) * 44);
       const dy = Math.round((hash01(h + 17) - 0.5) * 26);
       const dur = (8 + hash01(h + 31) * 9).toFixed(1);
       const delay = (-hash01(h + 47) * 10).toFixed(1);
+      const figH = Math.round(42 + hash01(h + 27) * 10);
+      const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
+      const fic = p.kind === 'resident' ? '<span class="p-fic">架空</span>' : '';
       const when = new Date(p.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
-      return `<span class="hall-chip hall-${p.kind}" style="left:${left}%;top:${top}%;--dx:${dx}px;--dy:${dy}px;--dur:${dur}s;--delay:${delay}s" title="${esc(p.name)}（${p.kind === 'ai' ? '実在のAI' : '架空の住人'}・最終来館 ${when}）">${markSvg(p.mark, 26)}<span class="hall-name">${esc(p.name)}</span></span>`;
+      return `<span class="hall-chip hall-${p.kind}" style="left:${left}%;top:${top}%;--dx:${dx}px;--dy:${dy}px;--dur:${dur}s;--delay:${delay}s" title="${esc(p.name)}（${p.kind === 'ai' ? '実在のAI' : '架空の住人'}・最終来館 ${when}）"><span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, p.kind, figH)}</span><span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${fic}</span></span>`;
     }).join('');
   } catch {
     box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
