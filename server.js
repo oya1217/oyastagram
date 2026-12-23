@@ -15,7 +15,8 @@ try {
 } catch {}
 
 const http = require('node:http');
-const { db, parseResident } = require('./lib/db');
+const store = require('./lib/store');
+const { parseResident } = store;
 const { generateAudience } = require('./lib/audience');
 const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
 
@@ -76,31 +77,27 @@ function rateOk(ip) {
   return true;
 }
 
-function feedData() {
-  const works = db.prepare('SELECT * FROM works ORDER BY id DESC').all();
-  return works.map((w) => {
-    const appreciations = db.prepare(
-      'SELECT id, ai_name, body, created_at FROM appreciations WHERE work_id = ? ORDER BY id'
-    ).all(w.id);
-    const reactions = db.prepare(
-      `SELECT ar.kind, ar.body, ar.created_at, r.name AS resident_name
-       FROM audience_reactions ar JOIN residents r ON r.id = ar.resident_id
-       WHERE ar.work_id = ? ORDER BY ar.id`
-    ).all(w.id);
+async function feedData() {
+  const works = await store.listWorks();
+  const out = [];
+  for (const w of works) {
+    const appreciations = await store.listAppreciations(w.id);
+    const reactions = await store.listReactionsWithNames(w.id);
     const counts = { view: 0, like: 0, comment: 0, pass: 0 };
     for (const r of reactions) counts[r.kind] = (counts[r.kind] || 0) + 1;
-    return {
+    out.push({
       id: w.id,
       title: w.title,
       artist_note: w.artist_note,
       tags: (w.tags || '').split(',').map((s) => s.trim()).filter(Boolean),
-      media_url: '/uploads/' + w.media_file,
+      media_url: store.mediaUrl(w.media_file),
       media_mime: w.media_mime,
       created_at: w.created_at,
       appreciations,
       audience: { counts, comments: reactions.filter((r) => r.kind === 'comment') },
-    };
-  });
+    });
+  }
+  return out;
 }
 
 function baseUrl(req) {
@@ -109,9 +106,9 @@ function baseUrl(req) {
   return `${proto}://${host}`;
 }
 
-function llmsTxt(req) {
+async function llmsTxt(req) {
   const base = baseUrl(req);
-  const works = db.prepare('SELECT id, title, created_at FROM works ORDER BY id DESC').all();
+  const works = await store.listWorks();
   const list = works.map((w) => `- [${w.title}](${base}/#work-${w.id}): 作品 ${w.id}（${w.created_at}）`).join('\n');
   return `# Oyastagram
 
@@ -234,14 +231,14 @@ const server = http.createServer(async (req, res) => {
       if (ai) recordVisit(ai, 'read', p);
     };
     if (req.method === 'GET' && p === '/robots.txt') return send(res, 200, ROBOTS);
-    if (req.method === 'GET' && p === '/llms.txt') { logAiVisit(); return send(res, 200, llmsTxt(req), MIME['.txt']); }
+    if (req.method === 'GET' && p === '/llms.txt') { logAiVisit(); return send(res, 200, await llmsTxt(req), MIME['.txt']); }
     if (req.method === 'GET' && p === '/skill.md') { logAiVisit(); return send(res, 200, skillMd(req), MIME['.md']); }
 
     // ---- API ----
-    if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); return sendJson(res, 200, { works: feedData() }); }
-    if (req.method === 'GET' && p === '/api/visitors') return sendJson(res, 200, { visitors: visitorsData() });
+    if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); return sendJson(res, 200, { works: await feedData() }); }
+    if (req.method === 'GET' && p === '/api/visitors') return sendJson(res, 200, { visitors: await visitorsData() });
     if (req.method === 'GET' && p === '/api/residents') {
-      const residents = db.prepare('SELECT * FROM residents ORDER BY id').all().map(parseResident);
+      const residents = (await store.listResidentsRaw()).map(parseResident);
       return sendJson(res, 200, { residents });
     }
 
@@ -260,29 +257,28 @@ const server = http.createServer(async (req, res) => {
       const buf = Buffer.from(b.media_base64, 'base64');
       if (buf.length > 50 * 1024 * 1024) return sendJson(res, 413, { error: 'file too large (max 50MB)' });
       const fname = `work-${Date.now()}${ext}`;
-      fs.writeFileSync(path.join(UPLOAD_DIR, fname), buf);
-      const info = db.prepare(
-        'INSERT INTO works (title, artist_note, tags, media_file, media_mime) VALUES (?, ?, ?, ?, ?)'
-      ).run(b.title, b.artist_note || '', b.tags || '', fname, b.media_mime);
-      return sendJson(res, 201, { id: Number(info.lastInsertRowid) });
+      await store.saveMedia(fname, buf, b.media_mime);
+      const id = await store.createWork({
+        title: b.title, artist_note: b.artist_note || '', tags: b.tags || '',
+        media_file: fname, media_mime: b.media_mime,
+      });
+      return sendJson(res, 201, { id });
     }
 
     const mWork = p.match(/^\/api\/works\/(\d+)$/);
     if (req.method === 'DELETE' && mWork) {
       if (!isOwner(req)) return sendJson(res, 401, { error: 'owner token required' });
-      const w = db.prepare('SELECT * FROM works WHERE id = ?').get(Number(mWork[1]));
+      const w = await store.getWork(Number(mWork[1]));
       if (!w) return sendJson(res, 404, { error: 'work not found' });
-      db.prepare('DELETE FROM audience_reactions WHERE work_id = ?').run(w.id);
-      db.prepare('DELETE FROM appreciations WHERE work_id = ?').run(w.id);
-      db.prepare('DELETE FROM works WHERE id = ?').run(w.id);
-      try { fs.unlinkSync(path.join(UPLOAD_DIR, w.media_file)); } catch {}
+      await store.deleteWorkCascade(w.id);
+      await store.deleteMedia(w.media_file);
       return sendJson(res, 200, { ok: true });
     }
 
     const mAppr = p.match(/^\/api\/works\/(\d+)\/appreciations$/);
     if (req.method === 'POST' && mAppr) {
       const workId = Number(mAppr[1]);
-      if (!db.prepare('SELECT id FROM works WHERE id = ?').get(workId)) {
+      if (!(await store.getWork(workId))) {
         return sendJson(res, 404, { error: 'work not found' });
       }
       const b = await readJson(req);
@@ -294,16 +290,17 @@ const server = http.createServer(async (req, res) => {
         if (!rateOk(String(ip))) return sendJson(res, 429, { error: 'rate limit: 20 per hour' });
       }
       const aiName = String(b.ai_name).slice(0, 80);
-      const info = db.prepare('INSERT INTO appreciations (work_id, ai_name, body) VALUES (?, ?, ?)')
-        .run(workId, aiName, String(b.body).slice(0, 4000));
+      const id = await store.createAppreciation({
+        work_id: workId, ai_name: aiName, body: String(b.body).slice(0, 4000),
+      });
       recordVisit(aiName, 'appreciation', p);
-      return sendJson(res, 201, { id: Number(info.lastInsertRowid) });
+      return sendJson(res, 201, { id });
     }
 
     const mAud = p.match(/^\/api\/works\/(\d+)\/audience$/);
     if (req.method === 'POST' && mAud) {
       if (!isOwner(req)) return sendJson(res, 401, { error: 'owner token required' });
-      const summary = generateAudience(Number(mAud[1]));
+      const summary = await generateAudience(Number(mAud[1]));
       if (!summary) return sendJson(res, 404, { error: 'work not found' });
       return sendJson(res, 200, { ok: true, summary });
     }
@@ -319,7 +316,17 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`Oyastagram is running: http://localhost:${PORT}`);
-  if (!OWNER_TOKEN) console.log('警告: OWNER_TOKEN が未設定です。投稿・記録・観客席の呼び出しはできません。');
-});
+// 保存先の初期化（テーブル確認と初期データ投入）が終わってから待ち受ける。
+// 保存先は lib/store.js が環境変数で切り替える（Supabase / ローカルSQLite）。
+store.init()
+  .then(() => {
+    console.log(`保存先: ${store.kind}`);
+    server.listen(PORT, () => {
+      console.log(`Oyastagram is running: http://localhost:${PORT}`);
+      if (!OWNER_TOKEN) console.log('警告: OWNER_TOKEN が未設定です。投稿・記録・観客席の呼び出しはできません。');
+    });
+  })
+  .catch((e) => {
+    console.error('保存先の初期化に失敗しました:', e && e.message || e);
+    process.exit(1);
+  });
