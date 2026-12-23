@@ -1,58 +1,192 @@
+/* Oyastagram — オオヤヨシツグ風・ちょい下手な手描きテーマ
+   クリーム色の紙、墨の線、ところどころ原色。整えすぎないこと。 */
 * { box-sizing: border-box; }
+
+:root {
+  --paper: #f6efdb;
+  --paper-card: #fffdf4;
+  --ink: #2e2a24;
+  --ink-soft: #5c5546;
+  --ink-faint: #8a8172;
+  --red: #dd3a2c;
+  --blue: #2b50c8;
+  --yellow: #ffd83d;
+  --shadow: rgba(46, 42, 36, .18);
+}
+
 body {
-  margin: 0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
-  background: #101014; color: #f2efe9; line-height: 1.6;
+  margin: 0;
+  font-family: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Maru Gothic Pro", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background-color: var(--paper);
+  /* 紙っぽいざらつき（ごく薄いドット） */
+  background-image: radial-gradient(rgba(46, 42, 36, .055) 1px, transparent 1.1px);
+  background-size: 14px 14px;
+  color: var(--ink);
+  line-height: 1.65;
 }
-main { max-width: 640px; margin: 0 auto; padding: 16px; }
-.site-header { text-align: center; padding: 32px 16px 8px; }
-.site-header h1 { font-size: 2rem; letter-spacing: .08em; margin: 0 0 8px; color: #f5c542; }
-.tagline { color: #cbbf9f; font-size: .92rem; }
+
+main { max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
+
+/* ---------- ヘッダー ---------- */
+.site-header { text-align: center; padding: 34px 16px 4px; position: relative; }
+.site-header h1 {
+  display: inline-block;
+  font-size: 2.1rem; font-weight: 900; letter-spacing: .04em; margin: 0 0 10px;
+  transform: rotate(-1.1deg);
+  padding-bottom: 12px;
+  /* 手描きのうねうね線（SVG） */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='9' viewBox='0 0 120 9'%3E%3Cpath d='M2 5 Q 12 1, 22 5 T 42 5 T 62 5 T 82 5 T 102 5 T 118 5' fill='none' stroke='%23dd3a2c' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E") bottom center / 78% 9px no-repeat;
+}
+.site-header::before, .site-header::after {
+  content: ""; position: absolute; width: 26px; height: 26px; pointer-events: none;
+  background-repeat: no-repeat; background-size: contain;
+}
+.site-header::before { /* 青い星の落書き */
+  left: max(10px, calc(50% - 300px)); top: 22px; transform: rotate(-10deg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5 L14.3 9 L21 9.3 L15.8 13.4 L17.6 20 L12 16.2 L6.4 20 L8.2 13.4 L3 9.3 L9.7 9 Z' fill='none' stroke='%232b50c8' stroke-width='1.7' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.site-header::after { /* 赤いうずまきの落書き */
+  right: max(10px, calc(50% - 300px)); top: 46px; transform: rotate(8deg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12 m0 -1.2 a1.2 1.2 0 1 1 -1.2 1.2 a3.4 3.4 0 1 0 3.4 -3.4 a5.8 5.8 0 1 1 -5.8 5.8 a8.4 8.4 0 1 0 8.4 -8.4' fill='none' stroke='%23dd3a2c' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.tagline { color: var(--ink-soft); font-size: .92rem; transform: rotate(-.25deg); }
+
+/* ---------- カード共通（手描き枠） ---------- */
 .card {
-  background: #1a1a21; border: 1px solid #33333f; border-radius: 14px;
-  padding: 16px; margin: 16px 0;
+  position: relative;
+  background: var(--paper-card);
+  border: 2px solid var(--ink);
+  /* わざと歪んだ角丸＝手描きの四角 */
+  border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  box-shadow: 3px 4px 0 var(--shadow);
+  padding: 18px 18px 16px;
+  margin: 20px 0;
 }
-.card h2, .section-title { font-size: 1.1rem; margin: 4px 0 10px; }
+.card:nth-of-type(odd) { transform: rotate(-.35deg); }
+.card:nth-of-type(even) { transform: rotate(.3deg); border-radius: 14px 240px 14px 225px / 225px 14px 255px 14px; }
+/* マスキングテープ */
+.card::before {
+  content: ""; position: absolute; top: -11px; left: 50%;
+  width: 92px; height: 22px; margin-left: -46px;
+  background: rgba(255, 216, 61, .55);
+  border-left: 1px dashed rgba(46, 42, 36, .25);
+  border-right: 1px dashed rgba(46, 42, 36, .25);
+  transform: rotate(-2.4deg);
+}
+.card h2, .section-title { font-size: 1.12rem; font-weight: 900; margin: 4px 0 10px; }
+.card h2::before, .section-title::before {
+  content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .4em;
+  background: var(--red); border: 1.6px solid var(--ink); border-radius: 58% 42% 55% 45% / 48% 55% 45% 52%;
+  transform: rotate(-6deg) translateY(.04em);
+}
+#residents-section h2::before { background: var(--blue); }
+.owner-login h2::before { background: var(--yellow); }
+
 pre {
-  white-space: pre-wrap; word-break: break-word; background: #0c0c10;
-  border-radius: 10px; padding: 12px; font-size: .8rem; max-height: 260px; overflow: auto;
+  white-space: pre-wrap; word-break: break-word;
+  background: #fdf6df; color: var(--ink);
+  border: 1.6px dashed var(--ink-soft);
+  border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
+  padding: 12px 14px; font-size: .8rem; max-height: 260px; overflow: auto;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif;
 }
+
+/* ---------- ボタン（手描き風） ---------- */
 button {
-  background: #f5c542; color: #17130a; border: 0; border-radius: 999px;
-  padding: 9px 18px; font-size: .95rem; font-weight: 700; cursor: pointer;
+  font-family: inherit;
+  background: var(--yellow); color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 225px 14px 255px 14px / 14px 255px 14px 225px;
+  box-shadow: 2px 2.5px 0 var(--shadow);
+  padding: 8px 18px; font-size: .95rem; font-weight: 700; cursor: pointer;
+  transform: rotate(-.5deg);
 }
-button.sub { background: #2c2c38; color: #f2efe9; border: 1px solid #55556a; }
+button:hover { transform: rotate(.4deg) translateY(-1px); }
+button:active { transform: translate(1.5px, 2px); box-shadow: 0 0 0 var(--shadow); }
+button.sub {
+  background: var(--paper-card); color: var(--ink);
+  border-radius: 14px 255px 14px 225px / 225px 14px 225px 14px;
+  transform: rotate(.45deg);
+}
 button:disabled { opacity: .5; }
+
 input[type="text"], input[type="password"], textarea {
-  width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #44445a;
-  background: #0c0c10; color: #f2efe9; font-size: 1rem; margin: 4px 0 12px;
+  font-family: inherit;
+  width: 100%; padding: 10px 12px;
+  border: 1.8px solid var(--ink);
+  border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
+  background: #fffef9; color: var(--ink); font-size: 1rem; margin: 4px 0 12px;
 }
-label { display: block; font-size: .9rem; color: #d8d2c2; }
-.muted { color: #9a9587; font-size: .88rem; }
-.done { color: #8fd18b; font-size: .88rem; margin-left: 8px; }
+input[type="file"] { font-family: inherit; font-size: .9rem; margin: 4px 0 12px; color: var(--ink-soft); }
+label { display: block; font-size: .9rem; color: var(--ink-soft); font-weight: 700; }
+.muted { color: var(--ink-faint); font-size: .88rem; }
+.done { color: var(--blue); font-size: .88rem; font-weight: 700; margin-left: 8px; }
 
-.work { background: #1a1a21; border: 1px solid #33333f; border-radius: 16px; overflow: hidden; margin: 18px 0; }
-.work-media img, .work-media video { width: 100%; display: block; background: #000; }
-.work-body { padding: 14px 16px; }
-.work-body h3 { margin: 0 0 4px; font-size: 1.15rem; }
-.work-note { color: #d8d2c2; margin: 4px 0; }
-.work-tags { color: #8f897a; font-size: .8rem; }
-.work-date { color: #77736a; font-size: .78rem; }
+/* ---------- 作品フィード ---------- */
+#feed { margin-top: 26px; }
+.section-title { margin-left: 4px; transform: rotate(-.5deg); }
+.work {
+  background: var(--paper-card);
+  border: 2.2px solid var(--ink);
+  border-radius: 16px 255px 18px 225px / 225px 18px 255px 16px;
+  box-shadow: 3.5px 5px 0 var(--shadow);
+  overflow: hidden; margin: 22px 0;
+}
+#works .work:nth-child(odd)  { transform: rotate(-.45deg); }
+#works .work:nth-child(even) { transform: rotate(.5deg); border-radius: 255px 16px 225px 18px / 18px 225px 16px 255px; }
+.work-media { border-bottom: 2.2px solid var(--ink); background: #111; }
+.work-media img, .work-media video { width: 100%; display: block; }
+.work-body { padding: 14px 17px 16px; }
+.work-body h3 { margin: 0 0 4px; font-size: 1.18rem; font-weight: 900; }
+.work-note { color: var(--ink-soft); margin: 4px 0; }
+.work-tags { color: var(--blue); font-size: .82rem; font-weight: 700; }
+.work-date { color: var(--ink-faint); font-size: .78rem; }
 
-.block { border-top: 1px dashed #3c3c4c; margin-top: 12px; padding-top: 10px; }
-.block h4 { margin: 0 0 8px; font-size: .95rem; color: #f5c542; }
-.block.audience h4 { color: #9fc7e8; }
-.appr { margin: 8px 0; }
-.appr .who { font-weight: 700; font-size: .88rem; }
-.appr .when { color: #77736a; font-size: .75rem; margin-left: 6px; }
+.block { border-top: 1.8px dashed rgba(46, 42, 36, .45); margin-top: 13px; padding-top: 11px; }
+.block h4 {
+  display: inline-block; margin: 0 0 9px; font-size: .95rem; font-weight: 900; color: var(--ink);
+  background: linear-gradient(transparent 58%, rgba(255, 216, 61, .75) 58%, rgba(255, 216, 61, .75) 94%, transparent 94%);
+  padding: 0 .3em; transform: rotate(-.6deg);
+}
+/* 架空の観客席はステッカー風ラベル */
+.block.audience h4 {
+  background: var(--yellow);
+  border: 1.8px solid var(--ink);
+  border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px;
+  box-shadow: 2px 2px 0 var(--shadow);
+  padding: 3px 12px; transform: rotate(-1.3deg);
+}
+.appr { margin: 9px 0; }
+.appr .who { font-weight: 900; font-size: .88rem; color: var(--red); }
+.appr .when { color: var(--ink-faint); font-size: .75rem; margin-left: 6px; }
 .appr .text { margin: 2px 0 0; font-size: .92rem; }
-.aud-counts { font-size: .88rem; color: #cfe0ef; }
+.aud-counts { font-size: .88rem; color: var(--ink-soft); font-weight: 700; }
 .aud-comment { margin: 6px 0; font-size: .9rem; }
-.aud-comment .who { color: #9fc7e8; font-weight: 700; font-size: .85rem; }
+.aud-comment .who { color: var(--blue); font-weight: 900; font-size: .85rem; }
 
-.resident { display: inline-block; background: #22222c; border: 1px solid #3a3a4a; border-radius: 999px; padding: 4px 12px; margin: 3px; font-size: .82rem; }
-.resident .st-regular { color: #f5c542; }
-.resident .st-drift { color: #888; }
+/* ---------- 住人名簿（シールみたいに） ---------- */
+.resident {
+  display: inline-block; background: #fffef9;
+  border: 1.7px solid var(--ink);
+  border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px;
+  box-shadow: 1.5px 2px 0 var(--shadow);
+  padding: 4px 12px; margin: 4px 3px; font-size: .82rem;
+}
+#residents .resident:nth-child(3n)   { transform: rotate(-.7deg); }
+#residents .resident:nth-child(3n+1) { transform: rotate(.55deg); }
+#residents .resident:nth-child(4n)   { background: #fdf6df; }
+.resident .st-regular { color: var(--red); font-weight: 900; }
+.resident .st-drift { color: var(--ink-faint); }
 
-.site-footer { text-align: center; color: #77736a; font-size: .8rem; padding: 24px 0 40px; }
+.site-footer { text-align: center; color: var(--ink-faint); font-size: .82rem; padding: 22px 0 42px; transform: rotate(-.3deg); }
 .owner-login input { max-width: 320px; display: inline-block; }
-#f-preview img, #f-preview video { max-width: 100%; border-radius: 10px; margin: 6px 0; }
+#f-preview img, #f-preview video {
+  max-width: 100%; margin: 6px 0;
+  border: 2px solid var(--ink);
+  border-radius: 14px 225px 14px 255px / 255px 14px 225px 14px;
+}
+
+@media (max-width: 480px) {
+  .site-header h1 { font-size: 1.8rem; }
+  .card, .work { box-shadow: 2.5px 3.5px 0 var(--shadow); }
+}
