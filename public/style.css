@@ -49,6 +49,7 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 16px; }
   right: max(10px, calc(50% - 300px)); top: 46px; transform: rotate(8deg);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 12 m0 -1.2 a1.2 1.2 0 1 1 -1.2 1.2 a3.4 3.4 0 1 0 3.4 -3.4 a5.8 5.8 0 1 1 -5.8 5.8 a8.4 8.4 0 1 0 8.4 -8.4' fill='none' stroke='%23dd3a2c' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
 }
+.face-icon { width: 92px; height: 92px; object-fit: cover; border-radius: 50%; border: 2.5px solid var(--ink); box-shadow: 3px 4px 0 var(--shadow); transform: rotate(-2deg); background: #fff; }
 .katakana-name { font-size: 1.05rem; letter-spacing: .35em; color: var(--red, #d23c2a); margin: .1rem 0 .4rem; transform: rotate(-.4deg); font-weight: 700; }
 .tagline { color: var(--ink-soft); font-size: .92rem; transform: rotate(-.25deg); }
 
