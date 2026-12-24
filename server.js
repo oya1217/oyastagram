@@ -21,7 +21,7 @@ const { generateAudience } = require('./lib/audience');
 const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
 const { pokeResidentLife, generateFreshConversations } = require('./lib/resident_life');
 const { isFishingLines } = require('./lib/hall_talk');
-const { getWeather } = require('./lib/weather');
+const { getWeather, getLastError } = require('./lib/weather');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -314,7 +314,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
     // 東京の実際の天気（Open-Meteo、サーバー側で約60分キャッシュ）。
     // 取得できなければ weather: null（画面では静かに隠れる）。
-    if (req.method === 'GET' && p === '/api/weather') { return sendJson(res, 200, { weather: await getWeather() }); }
+    if (req.method === 'GET' && p === '/api/weather') {
+      const weather = await getWeather();
+      // 取れなかったときだけ、診断用に失敗理由も返す（画面は weather だけを見る）
+      return sendJson(res, 200, weather ? { weather } : { weather: null, error: getLastError() });
+    }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
       // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く。
