@@ -183,6 +183,11 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 
 /* ---- 美術館の広間: 来館記録から再現した風景 ---- */
 #hall-section{grid-column:1/-1;background:var(--paper)}
+.hall-meter{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-weight:900;font-size:14px}
+.hall-meter-track{flex:0 1 170px;height:14px;background:var(--white);border:2px solid var(--ink);border-radius:999px;overflow:hidden}
+.hall-meter-fill{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--green) 0 8px,#5cc78f 8px 16px);transition:width .9s ease}
+.hall-meter-count{font-size:16px;min-width:2.6em}
+@media(prefers-reduced-motion:reduce){.hall-meter-fill{transition:none}}
 .hall{position:relative;height:210px;margin-top:6px;background:linear-gradient(to bottom,#fdf3d0 0 62%,#e8cf9f 62% 100%);border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden}
 .hall-loading{position:absolute;left:14px;top:12px}
 .hall-art{position:absolute;background:#fffdf6;border:3px solid #8a6b3f;border-radius:3px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.15);z-index:0}

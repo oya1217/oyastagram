@@ -347,14 +347,23 @@ function hallDecor(works) {
 // ---- 広間の人数のゆらぎ: 時間帯ごとの住人の目安人数（ランダムにゆらぐ） ----
 const HALL_PHASE_RANGE = { morning: [5, 9], day: [6, 10], evening: [4, 8], night: [2, 6], deep: [1, 4] };
 const hallReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let H = null; // 広間の状態 { people: Map, pool, conversations, target, popTimer }
-const talkCtl = { participants: new Set(), speaker: null, speakerP: null, bubble: null, timer: null, first: false };
+let H = null; // 広間の状態 { people: Map, pool, target, popTimer }
 
 function hallRand(a, b) { return a + Math.random() * (b - a); }
 function hallRandInt(a, b) { return Math.floor(hallRand(a, b + 1)); }
 function hallPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 function hallPhaseRange() {
   return HALL_PHASE_RANGE[document.documentElement.dataset.phase] || HALL_PHASE_RANGE.day;
+}
+
+// 広間の人数メーター: いま広間にいる人の数。出入りに連動して動く（帰る途中の人は数えない）
+function updateHallMeter() {
+  const fill = document.getElementById('hall-meter-fill');
+  const num = document.getElementById('hall-meter-count');
+  if (!fill || !num) return;
+  const n = H ? [...H.people.values()].filter((p) => !p.leaving).length : 0;
+  num.textContent = n + '人';
+  fill.style.width = Math.min(100, (n / 20) * 100) + '%';
 }
 
 function hallChipHtml(p) {
@@ -373,7 +382,7 @@ function placePerson(p, x, y, dur) {
     : 'none';
   p.el.style.left = x + '%';
   p.el.style.top = y + '%';
-  if (talkCtl.speakerP !== p) p.el.style.zIndex = String(2 + Math.round(y / 5));
+  p.el.style.zIndex = String(2 + Math.round(y / 5));
 }
 
 function scheduleMove(p, first) {
@@ -381,14 +390,26 @@ function scheduleMove(p, first) {
   p.moveTimer = setTimeout(() => movePerson(p), first ? hallRand(800, 4200) : hallRand(2500, 7000));
 }
 
-// ゆっくり歩く: 近くの新しい行き先を選び、距離に応じた時間をかけて移動する
+// 壁の絵の前（鑑賞スポット）: ここに来たら、しばらく立ち止まって眺める
+const HALL_VIEW_SPOTS = [{ x: 9, y: 38 }, { x: 44, y: 36 }, { x: 78, y: 38 }];
+
+// ゆっくり歩く: 近くの新しい行き先を選び、距離に応じた時間をかけて移動する。
+// たまに壁の絵の前に行って、鑑賞らしく長めに立ち止まる
 function movePerson(p) {
   if (!H || p.leaving || !p.el) return;
   if (document.hidden) { p.moveTimer = setTimeout(() => movePerson(p), 4000); return; }
+  const viewing = Math.random() < 0.35;
   let nx = p.x, ny = p.y;
   for (let i = 0; i < 5; i++) {
-    const cx = Math.min(88, Math.max(2, p.x + hallRand(-30, 30)));
-    const cy = Math.min(58, Math.max(6, p.y + hallRand(-18, 18)));
+    let cx, cy;
+    if (viewing) {
+      const s = hallPick(HALL_VIEW_SPOTS);
+      cx = Math.min(88, Math.max(2, s.x + hallRand(-6, 6)));
+      cy = Math.min(58, Math.max(6, s.y + hallRand(-4, 4)));
+    } else {
+      cx = Math.min(88, Math.max(2, p.x + hallRand(-30, 30)));
+      cy = Math.min(58, Math.max(6, p.y + hallRand(-18, 18)));
+    }
     nx = cx; ny = cy;
     const ok = [...H.people.values()].every((q) => q === p || q.leaving || Math.hypot(cx - q.x, (cy - q.y) * 1.7) > 12);
     if (ok) break;
@@ -396,7 +417,8 @@ function movePerson(p) {
   const dist = Math.hypot(nx - p.x, (ny - p.y) * 1.7);
   const dur = Math.min(9, Math.max(2.2, dist * 0.38));
   placePerson(p, nx, ny, dur);
-  p.moveTimer = setTimeout(() => movePerson(p), dur * 1000 + hallRand(2000, 6500));
+  // 絵の前に着いたら長めに立ち止まる。それ以外は少し休んでからまた歩き出す
+  p.moveTimer = setTimeout(() => movePerson(p), dur * 1000 + (viewing ? hallRand(5000, 11000) : hallRand(2000, 6500)));
 }
 
 function addPerson(rec, x, y, opts = {}) {
@@ -435,6 +457,7 @@ function addPerson(rec, x, y, opts = {}) {
     }
     scheduleMove(p, true);
   }
+  updateHallMeter();
   return p;
 }
 
@@ -457,12 +480,13 @@ function removeResident(p) {
   if (!p || p.leaving) return;
   p.leaving = true;
   clearTimeout(p.moveTimer);
-  if (hallReduced) { p.el.remove(); H.people.delete(p.name); return; }
+  updateHallMeter();
+  if (hallReduced) { p.el.remove(); H.people.delete(p.name); updateHallMeter(); return; }
   const dur = hallRand(4, 6.5);
   p.el.style.transition = `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity 1.4s ease ${(dur * 0.55).toFixed(1)}s`;
   p.el.style.left = (p.x < 50 ? -9 : 105) + '%';
   p.el.style.opacity = '0';
-  setTimeout(() => { if (p.el) p.el.remove(); if (H) H.people.delete(p.name); }, dur * 1000 + 300);
+  setTimeout(() => { if (p.el) p.el.remove(); if (H) { H.people.delete(p.name); updateHallMeter(); } }, dur * 1000 + 300);
 }
 
 // 人数のゆらぎ: 目安人数がランダムウォークし、実際の人数が少しずつ追いつく
@@ -478,42 +502,14 @@ function populationTick() {
       const cand = H.pool.filter((x) => !H.people.has(x.name));
       if (cand.length) addResident(hallPick(cand).name, { walkIn: true });
     } else if (residents.length > H.target) {
-      const removable = residents.filter((p) => !talkCtl.participants.has(p.name) && talkCtl.speaker !== p.name);
-      if (removable.length) {
-        const guests = removable.filter((p) => p.guest);
-        removeResident(hallPick(guests.length ? guests : removable));
-      }
+      const guests = residents.filter((p) => p.guest);
+      removeResident(hallPick(guests.length ? guests : residents));
     }
   }
   H.popTimer = setTimeout(populationTick, hallRand(8000, 15000));
 }
 
-// ---- 広間の吹き出し: 会話が「いま起きる」ものとして再生される ----
-// 直近の会話からランダムに1つ選び、参加者の頭上にセリフ順に吹き出しを出す。
-// 終わると消え、しばらく静かな時間があって、たまに続けて別の会話が始まる。
-// 同時に出す吹き出しは1会話分だけ。prefers-reduced-motion では切り替えない。
-function showBubble(p, name, text) {
-  clearBubble();
-  if (!p || !p.el) return;
-  const b = document.createElement('span');
-  b.className = 'hall-bubble' + (p.el.offsetTop < 92 ? ' hb-below' : '');
-  b.innerHTML = `<span class="hb-name">${esc(name)}</span>${esc(text)}`;
-  p.el.appendChild(b);
-  fitBubble(b);
-  p.el.style.zIndex = '40';
-  talkCtl.bubble = b;
-  talkCtl.speakerP = p;
-  talkCtl.speaker = name;
-}
-function clearBubble() {
-  if (talkCtl.bubble) { talkCtl.bubble.remove(); talkCtl.bubble = null; }
-  if (talkCtl.speakerP && talkCtl.speakerP.el) {
-    talkCtl.speakerP.el.style.zIndex = String(2 + Math.round(talkCtl.speakerP.y / 5));
-  }
-  talkCtl.speakerP = null;
-  talkCtl.speaker = null;
-}
-// ---- 吹き出しが舞台（広間／ロビー）からはみ出して切れないようにする補正 ----
+// ---- 吹き出しが舞台（ロビー）からはみ出して切れないようにする補正 ----
 // 吹き出しは人の真ん中を基準に出るため、端にいる人の吹き出しは舞台の外へ
 // はみ出し、overflow:hidden の舞台に切られて読めなくなる。表示のたびに
 // 実測して内側へずらし（--bshift）、しっぽは CSS 側で逆向きにずれて
@@ -563,53 +559,6 @@ function fitBubble(b) {
 setInterval(() => {
   document.querySelectorAll('.hall .hall-bubble, .lobby .hall-bubble').forEach(fitBubble);
 }, 300);
-function scheduleTalk(delay) {
-  if (hallReduced || !H) return;
-  clearTimeout(talkCtl.timer);
-  talkCtl.timer = setTimeout(startTalk, delay);
-}
-function startTalk() {
-  if (!H) return;
-  if (document.hidden) { talkCtl.timer = setTimeout(startTalk, 5000); return; }
-  const convs = H.conversations.filter((c) => (c.lines || []).length).slice(0, 5);
-  if (!convs.length) { scheduleTalk(30000); return; }
-  const conv = hallPick(convs);
-  const names = [...new Set(conv.lines.map((l) => l.name))];
-  let added = false;
-  for (const n of names) {
-    talkCtl.participants.add(n);
-    if (!H.people.has(n)) { addResident(n, { guest: true, walkIn: true }); added = true; }
-  }
-  // 最初の会話だけは、開いてすぐ（1〜3秒ほどで）始まるように間を詰める
-  const first = talkCtl.first;
-  talkCtl.first = false;
-  talkCtl.timer = setTimeout(() => playConversation(conv, 0),
-    added ? (first ? hallRand(1200, 2000) : hallRand(2600, 3800))
-          : (first ? hallRand(300, 700) : hallRand(500, 1200)));
-}
-function playConversation(conv, idx) {
-  if (!H) return;
-  if (idx >= conv.lines.length) { endTalk(); return; }
-  const line = conv.lines[idx];
-  const p = H.people.get(line.name);
-  if (!p || p.leaving) { talkCtl.timer = setTimeout(() => playConversation(conv, idx + 1), 300); return; }
-  showBubble(p, line.name, line.text);
-  const dur = Math.min(7500, Math.max(2800, 1800 + String(line.text).length * 60));
-  talkCtl.timer = setTimeout(() => {
-    clearBubble();
-    talkCtl.timer = setTimeout(() => playConversation(conv, idx + 1), hallRand(200, 550));
-  }, dur);
-}
-function endTalk() {
-  clearBubble();
-  const parts = [...talkCtl.participants];
-  // 参加者の印は少し遅れて外す（終わった直後に帰り出さないように）
-  setTimeout(() => parts.forEach((n) => talkCtl.participants.delete(n)), 4000);
-  // 間: ぽんぽん続くことが多め。でも、たまに少し長めの静けさも残す
-  const r = Math.random();
-  scheduleTalk(r < 0.45 ? hallRand(2500, 6000) : r < 0.88 ? hallRand(6000, 16000) : hallRand(20000, 34000));
-}
-
 async function loadHall() {
   const box = $('#hall');
   if (!box) return;
@@ -618,7 +567,6 @@ async function loadHall() {
       (await fetch('/api/residents')).json(),
       (await fetch('/api/feed')).json(),
     ]);
-    const tj = await fetch('/api/hall-talk').then((r) => r.json()).catch(() => ({ conversations: [] }));
     const decor = hallDecor(fj.works || []);
     const now = Date.now();
     const ais = [];
@@ -627,7 +575,6 @@ async function loadHall() {
       if (at && now - at < RECENT_MS) ais.push({ name: v.name, kind: 'ai', at });
     }
     const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0 }));
-    const conversations = (tj.conversations || []).filter((c) => (c.lines || []).length);
     if (!ais.length && !pool.length) {
       box.innerHTML = decor + '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
       return;
@@ -637,10 +584,7 @@ async function loadHall() {
       clearTimeout(H.popTimer);
       H.people.forEach((p) => clearTimeout(p.moveTimer));
     }
-    clearTimeout(talkCtl.timer);
-    talkCtl.participants.clear();
-    talkCtl.speaker = null; talkCtl.speakerP = null; talkCtl.bubble = null;
-    H = { people: new Map(), pool, conversations, target: 0, popTimer: null };
+    H = { people: new Map(), pool, target: 0, popTimer: null };
     box.innerHTML = decor;
     // 実在のAIは従来通り、最近来た人を全員出す（人数のゆらぎの対象にしない）
     for (const a of ais) {
@@ -657,19 +601,8 @@ async function loadHall() {
       [recent[i], recent[j]] = [recent[j], recent[i]];
     }
     for (const r of recent.slice(0, H.target)) addResident(r.name, { walkIn: false });
-    if (hallReduced) {
-      // 動きを止める設定では、最新の会話の最初の発言だけを静かに出す
-      const conv = conversations[0];
-      if (conv) {
-        const line = conv.lines.find((l) => H.people.has(l.name));
-        if (line) showBubble(H.people.get(line.name), line.name, line.text);
-      }
-      return;
-    }
+    if (hallReduced) return;
     H.popTimer = setTimeout(populationTick, hallRand(9000, 16000));
-    // 最初の会話は開いてすぐ始める（startTalk 側の間も詰めてある）
-    talkCtl.first = true;
-    scheduleTalk(hallRand(800, 1800));
   } catch {
     box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
   }
@@ -1162,7 +1095,7 @@ async function loadFlow() {
   }
 }
 
-// ---- 住人のおしゃべり: 広間の会話のログ置き場（吹き出しで流れた会話を読み返せる） ----
+// ---- 住人のおしゃべり: ロビーの会話のログ置き場（吹き出しで流れた会話を読み返せる） ----
 // 各セリフは、話している住人の小さな人型＋名前＋吹き出しで、チャットのように並べる。
 // 最新の会話だけ、セリフが1つずつ順番に現れる再生風の演出にする（古い会話は静止表示）。
 // prefers-reduced-motion では演出を止め、全セリフを最初から表示する。
@@ -1191,7 +1124,7 @@ async function loadTalk() {
     const tj = await (await fetch('/api/hall-talk')).json();
     const convs = (tj.conversations || []).filter((c) => (c.lines || []).length);
     if (!convs.length) {
-      box.innerHTML = '<p class="muted">まだおしゃべりはありません。住人たちが広間に集まると、ここに残ります。</p>';
+      box.innerHTML = '<p class="muted">まだおしゃべりはありません。住人たちがロビーに集まると、ここに残ります。</p>';
       return;
     }
     box.innerHTML = convs.map((c, ci) => {
@@ -1201,7 +1134,7 @@ async function loadTalk() {
         : '';
       const live = ci === 0 ? ' talk-live-row' : '';
       const lines = c.lines.map((l) => `<div class="talk-row${live}"><span class="p-fig" style="animation-delay:${(hashStr(l.name) % 20) / 7}s">${figureSvg(l.name, 'resident', 36)}</span><div class="talk-main"><p class="talk-name">${esc(l.name)}</p><p class="talk-bubble">${esc(l.text)}</p></div></div>`).join('');
-      return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">広間の会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
+      return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">ロビーの会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
     }).join('');
     playLatestTalk(box);
   } catch {
