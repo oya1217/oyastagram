@@ -206,6 +206,11 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .hall-meter-fill{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--green) 0 8px,#5cc78f 8px 16px);transition:width .9s ease}
 .hall-meter-count{font-size:16px;min-width:2.6em}
 @media(prefers-reduced-motion:reduce){.hall-meter-fill{transition:none}}
+.life-meter{grid-column:1/-1;padding:14px 19px}
+.life-meter-title{font-size:15px;font-weight:700;letter-spacing:.02em;margin:0 0 4px}
+.life-meter-number{font-size:clamp(30px,4.5vw,44px);font-weight:900;line-height:1.15;margin:0 0 4px;font-variant-numeric:tabular-nums}
+.life-meter-unit{font-size:.45em;font-weight:700;margin-left:.2em}
+.life-meter-note{font-size:12px;margin:0}
 /* 住人の体力ゲージ: 名前の下の小さなバー。減ってきたら色が変わる */
 .hp{display:block;width:36px;height:5px;background:rgba(255,255,255,.85);border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
 .hp-fill{display:block;height:100%;width:100%;background:var(--green)}

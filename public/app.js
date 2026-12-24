@@ -2295,3 +2295,17 @@ loadFishing();
 loadPapers();
 loadStats();
 startRoam();
+
+// 人間としてのオオヤヨシツグの時間：平均寿命（81.09年）から計算した残り秒数のカウントダウン。
+// 終了時刻だけを持ち、生年月日は表示しない。
+(function () {
+  const el = document.getElementById('life-seconds');
+  if (!el) return;
+  const END_MS = 3094136197680;
+  function tick() {
+    const rest = Math.max(0, Math.floor((END_MS - Date.now()) / 1000));
+    el.textContent = rest.toLocaleString('en-US');
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
