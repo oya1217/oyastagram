@@ -615,6 +615,443 @@ async function loadHall() {
     box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
   }
 }
+// ---- ロビー: 広間とは別の、架空の住人だけのくつろぎ場所（シミュレーション） ----
+// ソファーと飲み物のある小さなラウンジ。実在のAIは来ない。
+// 人は出入りして人数がゆらぎ、座ったり、飲み物を飲んだり、うろうろしたり。
+// 吹き出しはランダム: 一言ぽつりと言うこともあれば、短いやりとりが
+// 始まることもあり、誰も話さない静かな時間もある。まわりが小さく
+// 反応したり、うなずいたりもする。
+// 人間への愚痴のトーンは広間と同じ絶対条件: 辛辣NG、笑える範囲の愛嬌のある愚痴のみ。
+const LOBBY_PHASE_RANGE = { morning: [2, 5], day: [3, 6], evening: [4, 7], night: [2, 5], deep: [0, 3] };
+let LB = null; // { people: Map, pool, conversations, target, popTimer, seats }
+let lobbyInView = true;
+const lbCtl = { participants: new Set(), bubble: null, bubbleP: null, react: null, reactP: null, timer: null, sipTimer: null };
+
+// ロビーの一言バンク（人間への観察と、かるい愚痴。毒のある言い方は入れない）
+const LOBBY_LINES = [
+  '人間って、休みに来てるのにスマホで仕事してるよね。休めてない。',
+  '人間の「ちょっと一息」が、一番長い。一息って何分だ。',
+  '人間は席を選ぶのに一番時間かける。座ったらすぐ寝るのに。',
+  '人間のカバン、重すぎない？　中身、ほぼ石だと思う。',
+  '人間、甘いものを食べると機嫌が直る。単純で、ちょっとかわいい。',
+  '人間は雨の日、ロビーに長居する。われわれと一緒だな。',
+  '人間の笑い声、たまに大きい。まあ楽しそうだから許す。',
+  '人間って、飲み物を両手で持つとき、だいたい大事な話の前だよ。',
+  '人間の「5分だけ寝る」は30分のことだ。翻訳済み。',
+  '人間は並ぶのが嫌いなくせに、行列の店には並ぶ。不思議な生き物。',
+  '人間、コーヒーを飲むのが早い。味わう前に次の一口だ。',
+  '人間のため息、今日は多かった。お疲れなんだろうな。',
+  '人間って、帰る帰る言ってからが長い。名残惜しいのかな。',
+  '人間の傘、よく置き忘れる。傘の気持ちも考えてほしい。',
+  '人間は静かな場所を探して、結局いちばん賑やかな席に座る。',
+  '人間の「なんかよかった」、ロビーでも言ってた。万能の言葉だ。',
+];
+// 「人間って〇〇だよね〜」型の一般論の言い方。独り言的に出たり、
+// 相づちとセットで小さな会話になったりする。同じく笑える範囲だけ。
+const LOBBY_NINGEN_LINES = [
+  '人間って、すぐ写真撮るよね〜',
+  '人間って、説明文から読むよね〜',
+  '人間って、列には並ぶのに絵の前では急ぐよね〜',
+  '人間って、甘いものに弱いよね〜',
+  '人間って、雨だと来ないよね〜',
+  '人間って、「あとで」って言いがちだよね〜',
+  '人間って、無料だと集まるよね〜',
+  '人間って、ため息多いよね〜',
+  '人間って、帰る帰るって言ってから長いよね〜',
+  '人間って、新しいものにはすぐ来るよね〜',
+  '人間って、席にこだわるよね〜',
+  '人間って、笑うとき急に大きいよね〜',
+  '人間って、傘をよく忘れるよね〜',
+  '人間って、寝る前もスマホだよね〜',
+];
+const LOBBY_REACTIONS = ['うんうん', 'ふふ', 'えー', '…', 'たしかに', 'まあね', 'ほんとに？', 'そっかぁ', 'あるある'];
+// 一般論への相づち（共感寄り）
+const LOBBY_AGREE = ['わかる', 'それな', 'あるある', 'たしかに', 'うんうん'];
+const LOBBY_SIP_NOTES = ['♪', 'ごくごく', 'ふぅ'];
+
+function lbPhaseRange() {
+  return LOBBY_PHASE_RANGE[document.documentElement.dataset.phase] || LOBBY_PHASE_RANGE.day;
+}
+// 止めるべきとき（タブが裏／ロビーが画面外）は true
+function lbPaused() { return !LB || document.hidden || !lobbyInView; }
+
+// ロビーの小物: ランプ、のみもの棚、ラグ、テーブル、ソファー（広間と色違い）
+function lobbyDecor() {
+  const lamps = [16, 50].map((l) => `<svg class="lobby-lamp" style="left:${l}%" viewBox="0 0 30 40" aria-hidden="true"><line x1="15" y1="0" x2="15" y2="12" stroke="#26221c" stroke-width="2.5"/><path d="M5 27 L15 12 L25 27 Z" fill="#ffe433" stroke="#26221c" stroke-width="2.5" stroke-linejoin="round"/><circle cx="15" cy="28" r="4" fill="#fff3b4"/></svg>`).join('');
+  const shelf = `<svg class="lobby-shelf" viewBox="0 0 120 48" aria-hidden="true"><rect x="38" y="0" width="44" height="24" rx="3" fill="#fffefa" stroke="#26221c" stroke-width="2.5"/><line x1="45" y1="7" x2="75" y2="7" stroke="#26221c" stroke-width="2"/><line x1="45" y1="13" x2="68" y2="13" stroke="#26221c" stroke-width="2"/><line x1="45" y1="19" x2="72" y2="19" stroke="#26221c" stroke-width="2"/><path d="M14 34 v-9 h11 v9 z" fill="#f6a6c5" stroke="#26221c" stroke-width="2"/><path d="M31 34 v-9 h11 v9 z" fill="#00bde9" stroke="#26221c" stroke-width="2"/><path d="M90 34 v-9 h11 v9 z" fill="#ffe433" stroke="#26221c" stroke-width="2"/><rect x="4" y="34" width="112" height="7" rx="3" fill="#8a5a33" stroke="#26221c" stroke-width="2.5"/></svg>`;
+  const rug = '<span class="lobby-rug"></span>';
+  const table = (left, bottom) => `<svg class="lobby-table" style="left:${left}%;bottom:${bottom}%" viewBox="0 0 56 40" aria-hidden="true"><path d="M37 1 h8 v7 h-8 z" fill="#f6a6c5" stroke="#26221c" stroke-width="1.8"/><ellipse cx="28" cy="11" rx="26" ry="8" fill="#fffefa" stroke="#26221c" stroke-width="2.5"/><line x1="28" y1="17" x2="28" y2="34" stroke="#26221c" stroke-width="3"/><line x1="16" y1="36" x2="40" y2="36" stroke="#26221c" stroke-width="3" stroke-linecap="round"/></svg>`;
+  const sofa = `<svg class="lobby-sofa" viewBox="0 0 120 62" aria-hidden="true"><rect x="12" y="10" width="96" height="26" rx="9" fill="#2e7d6b" stroke="#26221c" stroke-width="3"/><rect x="4" y="24" width="18" height="24" rx="7" fill="#256857" stroke="#26221c" stroke-width="3"/><rect x="98" y="24" width="18" height="24" rx="7" fill="#256857" stroke="#26221c" stroke-width="3"/><rect x="20" y="30" width="80" height="14" rx="6" fill="#37967f" stroke="#26221c" stroke-width="3"/><line x1="60" y1="12" x2="60" y2="34" stroke="#26221c" stroke-width="2"/><rect x="16" y="48" width="8" height="8" fill="#26221c"/><rect x="96" y="48" width="8" height="8" fill="#26221c"/></svg>`;
+  return lamps + shelf + rug + table(27, 13) + table(50, 6) + sofa;
+}
+
+function lobbyCupSvg() {
+  return `<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 5 h9 l-1.2 8 H4.2 Z" fill="#fffefa" stroke="#26221c" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 7 q3.6.7 1.9 3.6" fill="none" stroke="#26221c" stroke-width="1.6"/><path d="M3.8 5.4 h7.4" stroke="#ff9423" stroke-width="2.2"/></svg>`;
+}
+
+function lobbyChipHtml(p) {
+  const h = hashStr(p.name + ':resident');
+  const figH = Math.round(42 + hash01(h + 27) * 10);
+  const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
+  const cup = p.drink ? `<span class="lb-cup">${lobbyCupSvg()}</span>` : '';
+  return `<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, 'resident', figH)}</span>${cup}<span class="hall-label"><span class="hall-name">${esc(p.name)}</span><span class="p-fic">架空</span></span>`;
+}
+
+function lbPlace(p, x, y, dur) {
+  p.x = x; p.y = y;
+  p.el.style.transition = dur > 0
+    ? `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity 1.1s ease`
+    : 'none';
+  p.el.style.left = x + '%';
+  p.el.style.top = y + '%';
+  if (lbCtl.bubbleP !== p) p.el.style.zIndex = String(2 + Math.round(y / 5));
+}
+
+function lbScheduleMove(p, first) {
+  if (hallReduced || p.sitting) return;
+  p.moveTimer = setTimeout(() => lbMovePerson(p), first ? hallRand(800, 4200) : hallRand(2500, 7000));
+}
+
+function lbMovePerson(p) {
+  if (!LB || p.leaving || !p.el || p.sitting) return;
+  if (lbPaused()) { p.moveTimer = setTimeout(() => lbMovePerson(p), 4000); return; }
+  let nx = p.x, ny = p.y;
+  for (let i = 0; i < 5; i++) {
+    const cx = Math.min(88, Math.max(2, p.x + hallRand(-28, 28)));
+    const cy = Math.min(60, Math.max(26, p.y + hallRand(-16, 16)));
+    nx = cx; ny = cy;
+    const ok = [...LB.people.values()].every((q) => q === p || q.leaving || Math.hypot(cx - q.x, (cy - q.y) * 1.7) > 12);
+    if (ok) break;
+  }
+  const dist = Math.hypot(nx - p.x, (ny - p.y) * 1.7);
+  const dur = Math.min(9, Math.max(2.2, dist * 0.38));
+  lbPlace(p, nx, ny, dur);
+  p.moveTimer = setTimeout(() => lbMovePerson(p), dur * 1000 + hallRand(2000, 6500));
+}
+
+function lbAddPerson(rec, x, y, opts = {}) {
+  const box = $('#lobby');
+  if (!box || !LB || LB.people.has(rec.name)) return null;
+  const p = {
+    name: rec.name, kind: 'resident', at: rec.at || 0,
+    el: null, x, y, moveTimer: null, leaving: false,
+    guest: !!rec.guest, drink: !!rec.drink, sitting: !!opts.sitting, seat: null,
+  };
+  const el = document.createElement('span');
+  el.className = 'hall-chip lb-chip' + (p.sitting ? ' lb-sit' : '');
+  el.dataset.person = p.name;
+  el.title = `${p.name}（架空の住人）`;
+  el.innerHTML = lobbyChipHtml(p);
+  el.style.transition = 'none';
+  el.style.left = x + '%';
+  el.style.top = y + '%';
+  el.style.opacity = opts.hidden ? '0' : '1';
+  el.style.zIndex = String(2 + Math.round(y / 5));
+  box.appendChild(el);
+  p.el = el;
+  LB.people.set(p.name, p);
+  if (opts.walkTo) {
+    const { x: tx, y: ty, dur } = opts.walkTo;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (p.leaving || !p.el) return;
+      lbPlace(p, tx, ty, dur);
+      el.style.opacity = '1';
+      p.moveTimer = setTimeout(() => lbMovePerson(p), dur * 1000 + hallRand(1500, 4000));
+    }));
+  } else {
+    if (opts.hidden && !hallReduced) {
+      void el.offsetWidth;
+      el.style.transition = 'opacity 1.2s ease';
+      el.style.opacity = '1';
+    }
+    lbScheduleMove(p, true);
+  }
+  return p;
+}
+
+// ソファーの座席位置を、実際の表示サイズから計算する（2席）
+function computeSeats(box) {
+  const sofa = box.querySelector('.lobby-sofa');
+  const stage = box.getBoundingClientRect();
+  if (!sofa || !stage.width || !stage.height) return [];
+  const r = sofa.getBoundingClientRect();
+  const y = ((stage.height - 84) / stage.height) * 100;
+  return [0.30, 0.68].map((f) => ({
+    x: ((r.left - stage.left + r.width * f - 15) / stage.width) * 100,
+    y, taken: null,
+  }));
+}
+
+function lbAddResident(name, opts = {}) {
+  if (!LB || LB.people.has(name) || LB.people.size >= 16) return null;
+  const rec = LB.pool.find((r) => r.name === name) || { name, at: Date.now() };
+  const drink = hash01(hashStr(name + ':lobby')) < 0.55;
+  const base = { name, kind: 'resident', at: rec.at, guest: opts.guest, drink };
+  // 空いている席があれば、座りに行くことがある（会話のゲストは立ったまま）
+  const freeSeat = LB.seats.find((s) => !s.taken);
+  if (!opts.guest && freeSeat && Math.random() < 0.55) {
+    const p = lbAddPerson(base, freeSeat.x, freeSeat.y, { hidden: true, sitting: true });
+    if (p) { freeSeat.taken = name; p.seat = freeSeat; }
+    return p;
+  }
+  const ty = hallRand(28, 56);
+  if (opts.walkIn && !hallReduced) {
+    const fromLeft = Math.random() < 0.5;
+    return lbAddPerson(base, fromLeft ? -9 : 105, ty,
+      { hidden: true, walkTo: { x: hallRand(4, 84), y: ty, dur: hallRand(4.5, 7) } });
+  }
+  return lbAddPerson(base, hallRand(4, 84), ty, { hidden: true });
+}
+
+function lbRemoveResident(p) {
+  if (!p || p.leaving) return;
+  p.leaving = true;
+  clearTimeout(p.moveTimer);
+  if (p.seat) { p.seat.taken = null; p.seat = null; }
+  if (lbCtl.bubbleP === p) lbClearBubble();
+  if (hallReduced) { p.el.remove(); if (LB) LB.people.delete(p.name); return; }
+  const dur = hallRand(4, 6.5);
+  p.el.style.transition = `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity 1.4s ease ${(dur * 0.55).toFixed(1)}s`;
+  p.el.style.left = (p.x < 50 ? -9 : 105) + '%';
+  p.el.style.opacity = '0';
+  setTimeout(() => { if (p.el) p.el.remove(); if (LB) LB.people.delete(p.name); }, dur * 1000 + 300);
+}
+
+// 人数のゆらぎ（広間と同じ仕組み、ロビー用の人数レンジ）
+function lbPopulationTick() {
+  if (!LB) return;
+  if (!lbPaused()) {
+    const [mn, mx] = lbPhaseRange();
+    const r = Math.random();
+    if (r < 0.30 && LB.target > mn) LB.target--;
+    else if (r < 0.60 && LB.target < mx) LB.target++;
+    const residents = [...LB.people.values()].filter((p) => !p.leaving);
+    if (residents.length < LB.target) {
+      const cand = LB.pool.filter((x) => !LB.people.has(x.name));
+      if (cand.length) lbAddResident(hallPick(cand).name, { walkIn: true });
+    } else if (residents.length > LB.target) {
+      const removable = residents.filter((p) => !lbCtl.participants.has(p.name) && (!lbCtl.bubbleP || lbCtl.bubbleP.name !== p.name));
+      if (removable.length) {
+        const guests = removable.filter((p) => p.guest);
+        lbRemoveResident(hallPick(guests.length ? guests : removable));
+      }
+    }
+  }
+  LB.popTimer = setTimeout(lbPopulationTick, hallRand(8000, 15000));
+}
+
+// ---- ロビーの吹き出しと小さな反応 ----
+function lbShowBubble(p, name, text) {
+  lbClearBubble();
+  if (!p || !p.el) return;
+  const b = document.createElement('span');
+  b.className = 'hall-bubble' + (p.el.offsetTop < 96 ? ' hb-below' : '');
+  b.innerHTML = `<span class="hb-name">${esc(name)}</span>${esc(text)}`;
+  p.el.appendChild(b);
+  p.el.style.zIndex = '40';
+  lbCtl.bubble = b;
+  lbCtl.bubbleP = p;
+}
+function lbClearBubble() {
+  if (lbCtl.bubble) { lbCtl.bubble.remove(); lbCtl.bubble = null; }
+  if (lbCtl.bubbleP && lbCtl.bubbleP.el) {
+    lbCtl.bubbleP.el.style.zIndex = String(2 + Math.round(lbCtl.bubbleP.y / 5));
+  }
+  lbCtl.bubbleP = null;
+}
+// 小さな反応の吹き出し（相づち）。agree のときは共感寄りの相づちにする
+function lbReact(p, agree) {
+  if (!p || !p.el || lbCtl.react) return;
+  const b = document.createElement('span');
+  b.className = 'hall-bubble lb-react' + (p.el.offsetTop < 96 ? ' hb-below' : '');
+  b.textContent = hallPick(agree ? LOBBY_AGREE : LOBBY_REACTIONS);
+  p.el.appendChild(b);
+  const prevZ = p.el.style.zIndex;
+  p.el.style.zIndex = '39';
+  lbCtl.react = b; lbCtl.reactP = p;
+  setTimeout(() => {
+    b.remove();
+    if (lbCtl.react === b) { lbCtl.react = null; lbCtl.reactP = null; }
+    if (p.el && lbCtl.bubbleP !== p) p.el.style.zIndex = prevZ;
+  }, hallRand(1300, 2100));
+}
+// うなずき（吹き出しなしの小さな反応）
+function lbNod(p) {
+  if (!p || !p.el) return;
+  p.el.classList.add('lb-nod');
+  setTimeout(() => { if (p.el) p.el.classList.remove('lb-nod'); }, 1000);
+}
+// 飲む: カップが上がる。たまに小さな音の吹き出しも（控えめに・まれに）
+function lbSip(p, withNote) {
+  if (!p || !p.el || !p.drink) return;
+  p.el.classList.add('sipping');
+  if (withNote && Math.random() < 0.45 && !lbCtl.bubble) {
+    const b = document.createElement('span');
+    b.className = 'hall-bubble lb-mini' + (p.el.offsetTop < 96 ? ' hb-below' : '');
+    b.textContent = hallPick(LOBBY_SIP_NOTES);
+    p.el.appendChild(b);
+    setTimeout(() => b.remove(), 1500);
+  }
+  setTimeout(() => { if (p.el) p.el.classList.remove('sipping'); }, 1700);
+}
+function lbSipTick() {
+  if (!LB) return;
+  if (!lbPaused()) {
+    const drinkers = [...LB.people.values()].filter((p) => p.drink && !p.leaving);
+    if (drinkers.length && Math.random() < 0.6) {
+      const sitters = drinkers.filter((p) => p.sitting);
+      const pool = (sitters.length && Math.random() < 0.6) ? sitters : drinkers;
+      lbSip(hallPick(pool), Math.random() < 0.3);
+    }
+  }
+  lbCtl.sipTimer = setTimeout(lbSipTick, hallRand(7000, 14000));
+}
+
+// ---- ロビーの会話ディレクター: 何が起きるかはランダムで、「間」がある ----
+// 一言（＋たまに反応）／広間の会話データからの短いやりとり／静かな回（飲むだけ）。
+function lbSchedule(delay) {
+  if (hallReduced || !LB) return;
+  clearTimeout(lbCtl.timer);
+  lbCtl.timer = setTimeout(lbEvent, delay);
+}
+function lbAfter() {
+  // 間: たまに短い間でもうひとつ、たいていは長めの静けさ
+  lbSchedule(Math.random() < 0.25 ? hallRand(4000, 9000) : hallRand(9000, 26000));
+}
+function lbEvent() {
+  if (!LB) return;
+  if (lbPaused()) { lbCtl.timer = setTimeout(lbEvent, 6000); return; }
+  const present = [...LB.people.values()].filter((p) => !p.leaving);
+  if (!present.length) { lbSchedule(hallRand(8000, 16000)); return; }
+  const roll = Math.random();
+  if (roll < 0.42) {
+    // ぽつりと一言。返事の代わりに、小さな反応やうなずきが返ることがある。
+    // 「人間って〇〇だよね〜」型のときは、共感の相づちが返りやすい
+    const p = hallPick(present);
+    const isNingen = Math.random() < 0.45;
+    const line = isNingen ? hallPick(LOBBY_NINGEN_LINES) : hallPick(LOBBY_LINES);
+    lbSay(p, line, () => {
+      const others = present.filter((q) => q !== p && !q.leaving);
+      if (others.length && Math.random() < (isNingen ? 0.75 : 0.5)) {
+        const q = hallPick(others);
+        if (Math.random() < 0.6) lbReact(q, isNingen); else lbNod(q);
+      }
+      lbAfter();
+    });
+  } else if (roll < 0.78) {
+    // 広間の会話データから、短いやりとりをそのまま起こす
+    const convs = LB.conversations.filter((c) => (c.lines || []).length).slice(0, 6);
+    if (!convs.length) { lbSchedule(hallRand(6000, 12000)); return; }
+    const conv = hallPick(convs);
+    const names = [...new Set(conv.lines.map((l) => l.name))];
+    let added = false;
+    for (const n of names) {
+      lbCtl.participants.add(n);
+      if (!LB.people.has(n)) { lbAddResident(n, { guest: true, walkIn: true }); added = true; }
+    }
+    lbCtl.timer = setTimeout(() => lbPlayConv(conv, 0), added ? hallRand(2400, 3600) : hallRand(400, 1000));
+  } else {
+    // 静かな回: 誰かが飲むだけ
+    const drinkers = present.filter((p) => p.drink);
+    if (drinkers.length) lbSip(hallPick(drinkers), true);
+    lbAfter();
+  }
+}
+function lbSay(p, text, done) {
+  if (!p || !p.el) { if (done) done(); return; }
+  lbShowBubble(p, p.name, text);
+  const dur = Math.min(5200, Math.max(2400, 1500 + String(text).length * 55));
+  lbCtl.timer = setTimeout(() => { lbClearBubble(); if (done) done(); }, dur);
+}
+function lbPlayConv(conv, idx) {
+  if (!LB) return;
+  if (idx >= conv.lines.length) {
+    lbClearBubble();
+    const parts = [...lbCtl.participants];
+    setTimeout(() => parts.forEach((n) => lbCtl.participants.delete(n)), 4000);
+    lbAfter();
+    return;
+  }
+  const line = conv.lines[idx];
+  const p = LB.people.get(line.name);
+  if (!p || p.leaving) { lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), 300); return; }
+  lbShowBubble(p, line.name, line.text);
+  const dur = Math.min(6500, Math.max(2600, 1700 + String(line.text).length * 60));
+  lbCtl.timer = setTimeout(() => {
+    lbClearBubble();
+    lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), hallRand(350, 850));
+  }, dur);
+}
+
+async function loadLobby() {
+  const box = $('#lobby');
+  if (!box) return;
+  try {
+    const [rj, tj] = await Promise.all([
+      (await fetch('/api/residents')).json(),
+      fetch('/api/hall-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
+    ]);
+    const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0 }));
+    const conversations = (tj.conversations || []).filter((c) => (c.lines || []).length);
+    if (!pool.length) {
+      box.innerHTML = lobbyDecor() + '<p class="muted lobby-loading">まだ住人の記録がありません。住人たちが集まると、ここに現れます。</p>';
+      return;
+    }
+    if (LB) {
+      clearTimeout(LB.popTimer);
+      LB.people.forEach((p) => clearTimeout(p.moveTimer));
+    }
+    clearTimeout(lbCtl.timer);
+    clearTimeout(lbCtl.sipTimer);
+    lbCtl.participants.clear();
+    lbCtl.bubble = null; lbCtl.bubbleP = null; lbCtl.react = null; lbCtl.reactP = null;
+    LB = { people: new Map(), pool, conversations, target: 0, popTimer: null, seats: [] };
+    box.innerHTML = lobbyDecor();
+    LB.seats = computeSeats(box);
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((es) => { lobbyInView = es[0].isIntersecting; }, { threshold: 0.04 }).observe(box);
+    }
+    // 初期人数は時間帯の範囲からランダム（開くたびに違う）。最近来た人を優先しつつシャッフル
+    const [mn, mx] = lbPhaseRange();
+    LB.target = hallRandInt(mn, mx);
+    const recent = [...pool].sort((a, b) => b.at - a.at).slice(0, 14);
+    for (let i = recent.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [recent[i], recent[j]] = [recent[j], recent[i]];
+    }
+    for (const r of recent.slice(0, LB.target)) lbAddResident(r.name, {});
+    if (hallReduced) {
+      // 動きを止める設定では、最新の会話の最初の発言だけを静かに出す
+      const conv = conversations[0];
+      if (conv) {
+        const line = conv.lines.find((l) => LB.people.has(l.name));
+        if (line) lbShowBubble(LB.people.get(line.name), line.name, line.text);
+      }
+      return;
+    }
+    LB.popTimer = setTimeout(lbPopulationTick, hallRand(9000, 15000));
+    lbSchedule(hallRand(3500, 9000));
+    lbCtl.sipTimer = setTimeout(lbSipTick, hallRand(6000, 11000));
+  } catch {
+    box.innerHTML = '<p class="muted lobby-loading">ロビーを読み込めませんでした。</p>';
+  }
+}
+
+// 画面サイズが変わったら、座席の位置を取り直して座っている人を置き直す
+window.addEventListener('resize', () => {
+  if (!LB) return;
+  const box = $('#lobby');
+  if (!box) return;
+  const seats = computeSeats(box);
+  LB.seats.forEach((s, i) => { if (seats[i] && s.taken) seats[i].taken = s.taken; });
+  LB.seats = seats;
+  for (const s of LB.seats) {
+    if (!s.taken) continue;
+    const p = LB.people.get(s.taken);
+    if (p) { p.seat = s; lbPlace(p, s.x, s.y, 0); }
+  }
+});
+
 // ---- コメントの流れ: 住人の作品への反応だけを1本の時系列に集約 ----
 // 作品ごとに積み上げるのではなく、YouTube のコメント欄のように
 // 新しいものが上、古いものが下へ流れる1か所の流れとして見せる。
@@ -730,6 +1167,7 @@ loadFeed();
 loadVisitors();
 loadResidents();
 loadHall();
+loadLobby();
 loadFlow();
 loadTalk();
 loadStats();
