@@ -393,6 +393,9 @@ store.init()
       if (!OWNER_TOKEN) console.log('警告: OWNER_TOKEN が未設定です。投稿・記録・観客席の呼び出しはできません。');
       // 起動時にも、空いていた時間分の住人の活動を進めておく
       pokeResidentLife();
+      // 起きている間は、アクセスがなくても少しずつ世界を進める
+      // （poke 側で30分間隔に抑えられ、止まっていた時間分は catch-up で埋まる）
+      setInterval(() => pokeResidentLife(), 10 * 60 * 1000);
     });
   })
   .catch((e) => {
