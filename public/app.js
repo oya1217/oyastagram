@@ -2422,6 +2422,24 @@ async function loadWord() {
   }
 }
 
+// オオヤヨシツグの今日の格言（/api/quote）。日替わりの1本を少し大きめに
+// 見せ、出どころとして「―― オオヤヨシツグ」を添えるだけにする。
+async function loadQuote() {
+  const box = $('#quote');
+  if (!box) return;
+  try {
+    const j = await (await fetch('/api/quote')).json();
+    const q = j && j.quote;
+    if (!q || !q.text) {
+      box.innerHTML = '<p class="muted">今日の格言はお休みです。</p>';
+      return;
+    }
+    box.innerHTML = `<p class="quote-text">${esc(q.text)}</p><p class="quote-by">―― オオヤヨシツグ</p>`;
+  } catch {
+    box.innerHTML = '<p class="muted">格言を取得できませんでした。</p>';
+  }
+}
+
 // 資料室の棚（/api/papers）。新しい順に、タイトル＋著者・年・出典＋1行メモ。
 async function loadPapers() {
   const box = $('#papers');
@@ -2471,6 +2489,7 @@ loadHall();
 loadLobby();
 loadFishing();
 loadWord();
+loadQuote();
 loadPapers();
 loadStats();
 startRoam();

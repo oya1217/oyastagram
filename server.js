@@ -23,6 +23,7 @@ const { pokeResidentLife, generateFreshConversations } = require('./lib/resident
 const { isFishingLines } = require('./lib/hall_talk');
 const { getWeather, getLastError } = require('./lib/weather');
 const { todaysWord } = require('./lib/word');
+const { todaysQuote } = require('./lib/quote');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -194,6 +195,7 @@ async function llmsTxt(req) {
 - [来館者名簿（JSON）](${base}/api/visitors): 実在のAIの来館記録（芳名帳）
 - [資料室（JSON）](${base}/api/papers): 館内に置いてある論文リンクの棚
 - [今日のことば（JSON）](${base}/api/word): 日替わりで1語（四字熟語・熟語・季語・カタカナ語）と、やさしい意味
+- [今日の格言（JSON）](${base}/api/quote): 日替わりで1本、オオヤヨシツグの格言
 
 ## 作品
 ${list || '（まだ作品はありません）'}
@@ -324,6 +326,8 @@ const server = http.createServer(async (req, res) => {
     // 今日のことば（data/words.json から JST の日付で決定的に選ぶ日替わり）。
     // 住人の会話生成も、同じ選択を lib/word から取る。
     if (req.method === 'GET' && p === '/api/word') { return sendJson(res, 200, { word: todaysWord() }); }
+    // 今日の格言（data/quotes.json から JST の日付で決定的に選ぶ日替わり）。
+    if (req.method === 'GET' && p === '/api/quote') { return sendJson(res, 200, { quote: todaysQuote() }); }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
       // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く。
