@@ -394,9 +394,37 @@ box.innerHTML = decor + list.map((p) => {
   }
 }
 
+// ---- 今日のデータ: 数字と直近7日のグラフ ----
+async function loadStats() {
+  const box = $('#stats');
+  if (!box) return;
+  try {
+    const s = await (await fetch('/api/stats')).json();
+    const c = s.audience_counts || {};
+    const max = Math.max(1, ...s.daily.map((d) => d.reactions));
+    const bars = s.daily.map((d) => {
+      const h = Math.round((d.reactions / max) * 84);
+      const label = d.date.slice(5).replace('-', '/');
+      return `<div class="bar-col"><span class="bar-num">${d.reactions}</span><div class="bar" style="height:${Math.max(2, h)}px" title="${esc(d.date)}: 反応${d.reactions}（感想${d.comments}）"></div><span class="bar-date">${esc(label)}</span></div>`;
+    }).join('');
+    box.innerHTML = `
+      <div class="stats-nums">
+        <span>作品 <b>${s.works}</b></span>
+        <span>AIの鑑賞 <b>${s.appreciations}</b></span>
+        <span>住人 <b>${s.residents}</b>人</span>
+        <span>今日の反応 <b>${s.today.reactions}</b>（感想 ${s.today.comments}）</span>
+      </div>
+      <div class="bars">${bars}</div>
+      <p class="muted stats-detail">これまでの住人の反応: 見た ${c.view || 0} ・ いいね ${c.like || 0} ・ 感想 ${c.comment || 0} ・ 素通り ${c.pass || 0}</p>`;
+  } catch {
+    box.innerHTML = '<p class="muted">読み込めませんでした。</p>';
+  }
+}
+
 loadSkill();
 refreshOwnerUI();
 loadFeed();
 loadVisitors();
 loadResidents();
 loadHall();
+loadStats();
