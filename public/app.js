@@ -499,6 +499,7 @@ function showBubble(p, name, text) {
   b.className = 'hall-bubble' + (p.el.offsetTop < 92 ? ' hb-below' : '');
   b.innerHTML = `<span class="hb-name">${esc(name)}</span>${esc(text)}`;
   p.el.appendChild(b);
+  fitBubble(b);
   p.el.style.zIndex = '40';
   talkCtl.bubble = b;
   talkCtl.speakerP = p;
@@ -512,6 +513,56 @@ function clearBubble() {
   talkCtl.speakerP = null;
   talkCtl.speaker = null;
 }
+// ---- 吹き出しが舞台（広間／ロビー）からはみ出して切れないようにする補正 ----
+// 吹き出しは人の真ん中を基準に出るため、端にいる人の吹き出しは舞台の外へ
+// はみ出し、overflow:hidden の舞台に切られて読めなくなる。表示のたびに
+// 実測して内側へずらし（--bshift）、しっぽは CSS 側で逆向きにずれて
+// 人のほうを向き続ける。上にはみ出すときは下向き（hb-below）に切り替え、
+// 下向きでも下端からはみ出すときは縦にずらす（--bshifty）。
+// 人が歩いている間も切れないよう、表示中の吹き出しは定期的に補正し直す。
+const BUBBLE_MARGIN = 6;
+function fitBubble(b) {
+  if (!b || !b.isConnected) return;
+  const stage = b.closest('.hall, .lobby');
+  if (!stage) return;
+  // 横幅は舞台の幅に合わせて決める（小さな反応・音の吹き出しは元の上限のまま）
+  if (!b.classList.contains('lb-react') && !b.classList.contains('lb-mini')) {
+    b.style.maxWidth = Math.max(150, Math.min(230, stage.clientWidth - 24)) + 'px';
+  }
+  const sr = stage.getBoundingClientRect();
+  let r = b.getBoundingClientRect();
+  // 上向きで上端からはみ出していたら、下向きに切り替える
+  if (!b.classList.contains('hb-below') && r.top < sr.top + BUBBLE_MARGIN) {
+    b.classList.add('hb-below');
+    b.dataset.bshifty = '0';
+    b.style.setProperty('--bshifty', '0px');
+    r = b.getBoundingClientRect();
+  }
+  // 横: はみ出した分だけ内側へ（ずらした量は累積して持つ）
+  let sx = parseFloat(b.dataset.bshift || '0');
+  let dx = 0;
+  if (r.left < sr.left + BUBBLE_MARGIN) dx = sr.left + BUBBLE_MARGIN - r.left;
+  else if (r.right > sr.right - BUBBLE_MARGIN) dx = sr.right - BUBBLE_MARGIN - r.right;
+  if (dx) {
+    sx += dx;
+    b.dataset.bshift = String(sx);
+    b.style.setProperty('--bshift', sx + 'px');
+    r = b.getBoundingClientRect();
+  }
+  // 縦: 下端・上端へはみ出した分だけずらす
+  let sy = parseFloat(b.dataset.bshifty || '0');
+  let dy = 0;
+  if (r.bottom > sr.bottom - BUBBLE_MARGIN) dy = sr.bottom - BUBBLE_MARGIN - r.bottom;
+  else if (r.top < sr.top + BUBBLE_MARGIN) dy = sr.top + BUBBLE_MARGIN - r.top;
+  if (dy) {
+    sy += dy;
+    b.dataset.bshifty = String(sy);
+    b.style.setProperty('--bshifty', sy + 'px');
+  }
+}
+setInterval(() => {
+  document.querySelectorAll('.hall .hall-bubble, .lobby .hall-bubble').forEach(fitBubble);
+}, 300);
 function scheduleTalk(delay) {
   if (hallReduced || !H) return;
   clearTimeout(talkCtl.timer);
@@ -538,7 +589,7 @@ function playConversation(conv, idx) {
   const p = H.people.get(line.name);
   if (!p || p.leaving) { talkCtl.timer = setTimeout(() => playConversation(conv, idx + 1), 300); return; }
   showBubble(p, line.name, line.text);
-  const dur = Math.min(6500, Math.max(2600, 1700 + String(line.text).length * 60));
+  const dur = Math.min(7500, Math.max(3000, 1900 + String(line.text).length * 70));
   talkCtl.timer = setTimeout(() => {
     clearBubble();
     talkCtl.timer = setTimeout(() => playConversation(conv, idx + 1), hallRand(350, 850));
@@ -848,6 +899,7 @@ function lbShowBubble(p, name, text) {
   b.className = 'hall-bubble' + (p.el.offsetTop < 96 ? ' hb-below' : '');
   b.innerHTML = `<span class="hb-name">${esc(name)}</span>${esc(text)}`;
   p.el.appendChild(b);
+  fitBubble(b);
   p.el.style.zIndex = '40';
   lbCtl.bubble = b;
   lbCtl.bubbleP = p;
@@ -866,6 +918,7 @@ function lbReact(p, agree) {
   b.className = 'hall-bubble lb-react' + (p.el.offsetTop < 96 ? ' hb-below' : '');
   b.textContent = hallPick(agree ? LOBBY_AGREE : LOBBY_REACTIONS);
   p.el.appendChild(b);
+  fitBubble(b);
   const prevZ = p.el.style.zIndex;
   p.el.style.zIndex = '39';
   lbCtl.react = b; lbCtl.reactP = p;
@@ -890,6 +943,7 @@ function lbSip(p, withNote) {
     b.className = 'hall-bubble lb-mini' + (p.el.offsetTop < 96 ? ' hb-below' : '');
     b.textContent = hallPick(LOBBY_SIP_NOTES);
     p.el.appendChild(b);
+    fitBubble(b);
     setTimeout(() => b.remove(), 1500);
   }
   setTimeout(() => { if (p.el) p.el.classList.remove('sipping'); }, 1700);
@@ -960,7 +1014,7 @@ function lbEvent() {
 function lbSay(p, text, done) {
   if (!p || !p.el) { if (done) done(); return; }
   lbShowBubble(p, p.name, text);
-  const dur = Math.min(5200, Math.max(2400, 1500 + String(text).length * 55));
+  const dur = Math.min(6500, Math.max(2800, 1700 + String(text).length * 65));
   lbCtl.timer = setTimeout(() => { lbClearBubble(); if (done) done(); }, dur);
 }
 function lbPlayConv(conv, idx) {
@@ -976,7 +1030,7 @@ function lbPlayConv(conv, idx) {
   const p = LB.people.get(line.name);
   if (!p || p.leaving) { lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), 300); return; }
   lbShowBubble(p, line.name, line.text);
-  const dur = Math.min(6500, Math.max(2600, 1700 + String(line.text).length * 60));
+  const dur = Math.min(7500, Math.max(3000, 1900 + String(line.text).length * 70));
   lbCtl.timer = setTimeout(() => {
     lbClearBubble();
     lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), hallRand(350, 850));

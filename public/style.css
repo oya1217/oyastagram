@@ -222,7 +222,7 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .talk-row{display:flex;gap:8px;align-items:flex-end;padding:5px 0;transition:opacity .35s ease,transform .35s ease}
 .talk-main{flex:1;min-width:0}
 .talk-name{margin:0 0 2px;font-size:.78rem;font-weight:900;color:var(--deep)}
-.talk-bubble{position:relative;display:inline-block;margin:0;background:var(--white);border:2px solid var(--ink);border-radius:12px 10px 12px 4px;padding:5px 10px;font-size:.9rem;line-height:1.55}
+.talk-bubble{position:relative;display:inline-block;margin:0;max-width:100%;overflow-wrap:anywhere;background:var(--white);border:2px solid var(--ink);border-radius:12px 10px 12px 4px;padding:6px 11px;font-size:.9rem;line-height:1.6}
 .talk-bubble:before{content:"";position:absolute;left:-6px;bottom:9px;width:9px;height:9px;transform:rotate(45deg);background:inherit;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .talk-row.talk-pending{opacity:0;transform:translateY(5px)}
 @media(prefers-reduced-motion:reduce){.talk-row{transition:none}}
@@ -233,8 +233,8 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .talk-log .flow-talk:first-child{margin-top:4px}
 
 /* ---- 広間の吹き出し: 会話している人の頭上にだけ出る ---- */
-.hall-bubble{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);z-index:6;width:max-content;max-width:min(180px,44vw);background:var(--white);border:2px solid var(--ink);border-radius:12px 9px 13px 10px;padding:5px 9px;font-size:11px;line-height:1.5;font-weight:700;text-align:left;box-shadow:0 2px 0 rgba(0,0,0,.12)}
-.hall-bubble:after{content:"";position:absolute;left:50%;bottom:-6px;width:9px;height:9px;margin-left:-6px;transform:rotate(45deg);background:inherit;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.hall-bubble{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translate(calc(-50% + var(--bshift,0px)),var(--bshifty,0px));z-index:6;width:max-content;max-width:min(230px,80vw);overflow-wrap:break-word;background:var(--white);border:2px solid var(--ink);border-radius:12px 9px 13px 10px;padding:6px 10px;font-size:12px;line-height:1.6;font-weight:700;text-align:left;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.hall-bubble:after{content:"";position:absolute;left:calc(50% - var(--bshift,0px));bottom:-6px;width:9px;height:9px;margin-left:-6px;transform:rotate(45deg);background:inherit;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
 .hall-bubble.hb-below{bottom:auto;top:calc(100% + 7px)}
 .hall-bubble.hb-below:after{bottom:auto;top:-6px;border-right:none;border-bottom:none;border-left:2px solid var(--ink);border-top:2px solid var(--ink)}
 .hb-name{display:block;font-size:10px;font-weight:900;color:var(--deep)}
