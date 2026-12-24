@@ -469,3 +469,19 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 @media(max-width:850px){
   .nav-more-btn{font-size:13px;padding:6px 12px;min-height:40px}
 }
+
+/* ---- タイトルの読みやすさ: 星と色文字が重なって見にくい問題への対処 ----
+   星空そのものは残し、タイトル一帯の背後だけに柔らかい暗い下地（放射状の
+   ほの暗さ）を敷いて星を沈め、文字には濃紺の影を足して輪郭を立てる。
+   .title-area は position:relative + z-index:1 で積み重ね文脈を作るため、
+   ::before(z-index:-1) は文字の後ろ・星空の前に収まる。 */
+.title-area::before{content:"";position:absolute;inset:-24px -34px -18px -26px;z-index:-1;pointer-events:none;opacity:.85;background:radial-gradient(ellipse 64% 60% at 38% 44%,rgba(5,8,30,.55),rgba(5,8,30,.30) 55%,rgba(5,8,30,0) 78%)}
+h1.site-title{text-shadow:2px 3px 0 rgba(8,12,38,.45),0 0 18px rgba(5,8,30,.35)}
+.alpha-name{text-shadow:1px 1px 0 rgba(8,12,38,.55),0 0 10px rgba(5,8,30,.45)}
+.tagline,.visitor-rule{text-shadow:1px 1px 0 rgba(8,12,38,.5)}
+/* 星の見え方に合わせて下地の濃さを時間帯ごとに調整する */
+html[data-phase="morning"] .title-area::before{opacity:.45}
+html[data-phase="day"] .title-area::before{opacity:.18}
+html[data-phase="evening"] .title-area::before{opacity:.6}
+html[data-phase="night"] .title-area::before{opacity:.95}
+html[data-phase="deep"] .title-area::before{opacity:1}
