@@ -410,3 +410,14 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 /* 資料室の範囲内にいる散歩者: 薄く、ゆっくり（上下動もゆるやかに） */
 .roamer.roam-quiet .fig-bob{opacity:.5;animation-duration:5.6s}
 .roamer.roam-quiet .hall-label{opacity:.55}
+
+/* ---- 純度フェーズ1: PCでは作品を主役に。フィードを全幅の大きな額にする ----
+   これまでは2カラムグリッドの自動配置で #feed が細い右列（1fr）に流れ込み、
+   左列が空白になっていた。フィードはグリッド全幅に広げ、中央に寄せた
+   大きな額として見せる。本文（鑑賞記録）は行が伸びすぎないよう幅を抑える。
+   モバイル（max-width:850px）では単カラム化するため実質不変。 */
+#feed{grid-column:1/-1;max-width:1080px;width:100%;margin-left:auto;margin-right:auto}
+.work-body{max-width:800px;margin-left:auto;margin-right:auto}
+/* フィード全幅化で生じる「今日のデータ」横の空きセルをなくすため、
+   折りたたみの統計も全幅の帯にそろえる（閉じた状態では細い帯のまま） */
+#stats-section{grid-column:1/-1}
