@@ -109,6 +109,20 @@ values ('oyastagram-media', 'oyastagram-media', true);
   Storage の公開 URL になります
 - 来館者名簿や観客席の集計は、PostgREST で行を取得してアプリ側で集計します
 
+## 追加: 広間の会話テーブル（2026-12-24 追加機能）
+
+「広間の会話」（架空の住人同士の立ち話）を使うには、テーブルが1つ必要です。
+SQL Editor で下記を1回だけ実行してください。未作成のあいだは、アプリは
+会話だけを空として扱い、他の機能はそのまま動きます。
+
+```sql
+create table if not exists hall_conversations (
+  id bigint primary key generated always as identity,
+  lines jsonb not null default '[]'::jsonb,
+  created_at timestamptz not null default now()
+);
+```
+
 ## 6. 確認方法
 
 - https://oyastagram.onrender.com/api/feed に「青い部屋」が返り、

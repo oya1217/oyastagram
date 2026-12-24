@@ -394,6 +394,34 @@ box.innerHTML = decor + list.map((p) => {
   }
 }
 
+// ---- 広間の会話: 架空の住人たちの立ち話（人間への愚痴と、なだめと訂正） ----
+async function loadHallTalk() {
+  const box = $('#hall-talk');
+  if (!box) return;
+  try {
+    const j = await (await fetch('/api/hall-talk')).json();
+    const convs = j.conversations || [];
+    if (!convs.length) {
+      box.innerHTML = '<p class="muted">まだ会話はありません。住人たちが広間に集まると、ここに立ち話が残ります。</p>';
+      return;
+    }
+    box.innerHTML = convs.map((c) => {
+      const first = c.lines && c.lines[0] ? c.lines[0].name : '';
+      const when = c.created_at
+        ? new Date(parseTs(c.created_at)).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : '';
+      const lines = (c.lines || []).map((l) => {
+        const side = l.name === first ? 'talk-left' : 'talk-right';
+        const color = residentMark(l.name).color;
+        return `<div class="talk-line ${side}"><span class="talk-name"><i class="talk-dot" style="background:${color}"></i>${esc(l.name)}<span class="p-fic">架空</span></span><p class="talk-bubble">${esc(l.text)}</p></div>`;
+      }).join('');
+      return `<div class="talk-thread">${lines}<p class="talk-when muted">${esc(when)}</p></div>`;
+    }).join('');
+  } catch {
+    box.innerHTML = '<p class="muted">会話を読み込めませんでした。</p>';
+  }
+}
+
 // ---- 今日のデータ: 数字と直近7日のグラフ ----
 async function loadStats() {
   const box = $('#stats');
@@ -427,4 +455,5 @@ loadFeed();
 loadVisitors();
 loadResidents();
 loadHall();
+loadHallTalk();
 loadStats();

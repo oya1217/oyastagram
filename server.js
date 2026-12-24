@@ -289,6 +289,11 @@ const server = http.createServer(async (req, res) => {
     // ---- API ----
     if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }    
     if (req.method === 'GET' && p === '/api/stats') { return sendJson(res, 200, await statsData()); }
+    if (req.method === 'GET' && p === '/api/hall-talk') {
+      pokeResidentLife();
+      const conversations = await store.listConversations(8);
+      return sendJson(res, 200, { conversations });
+    }
     if (req.method === 'GET' && p === '/api/visitors') { pokeResidentLife(); return sendJson(res, 200, { visitors: await visitorsData() }); }
     if (req.method === 'GET' && p === '/api/residents') {
       pokeResidentLife();

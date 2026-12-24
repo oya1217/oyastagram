@@ -206,6 +206,18 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 @keyframes wander{0%,100%{transform:translate(0,0) rotate(-1.2deg)}33%{transform:translate(var(--dx,14px),var(--dy,8px)) rotate(1.2deg)}66%{transform:translate(calc(var(--dx,14px)*-.6),calc(var(--dy,8px)*.7)) rotate(-2deg)}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 
+/* ---- 広間の会話: 架空の住人たちの立ち話 ---- */
+.hall-talk-title{margin:16px 0 2px;font-size:1.05rem;font-weight:900}
+#hall-talk{display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.talk-thread{border-top:2px dashed rgba(38,34,28,.25);padding-top:10px}
+.talk-line{display:flex;flex-direction:column;gap:2px;margin-bottom:8px;max-width:88%}
+.talk-line.talk-right{align-self:flex-end;align-items:flex-end;margin-left:auto}
+.talk-name{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:900}
+.talk-dot{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--ink);display:inline-block}
+.talk-bubble{margin:0;background:var(--white);border:2px solid var(--ink);border-radius:var(--wonky);padding:6px 10px;font-size:.92rem;line-height:1.55;box-shadow:2px 2px 0 rgba(0,0,0,.12)}
+.talk-right .talk-bubble{background:#fdf3d0}
+.talk-when{font-size:.72rem;text-align:right;margin:2px 0 0}
+
 /* ---- 作品の前の気配 ---- */
 .presence{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
 .presence-label{font-size:12px;font-weight:700;color:var(--soft)}
