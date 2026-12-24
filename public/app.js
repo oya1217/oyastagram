@@ -214,16 +214,57 @@ function presenceHtml(w) {
   return `<div class="presence"><span class="presence-label">最近この作品の前にいた人（来館の記録より）</span><span class="presence-chips">${chips}</span></div>`;
 }
 
+// 同じAIが同じ作品をもう一度鑑賞した「再鑑賞」を、既存データから読み取り時に数える。
+// list は投稿順（id昇順）で届く前提。戻り値: Map<鑑賞id, { n, firstId, firstAt }>（2回目以降のみ）
+function apprRepeats(list) {
+  const seen = new Map(); // ai_name -> { count, firstId, firstAt }
+  const out = new Map();
+  for (const a of list) {
+    const cur = seen.get(a.ai_name);
+    if (!cur) {
+      seen.set(a.ai_name, { count: 1, firstId: a.id, firstAt: a.created_at });
+    } else {
+      cur.count += 1;
+      out.set(a.id, { n: cur.count, firstId: cur.firstId, firstAt: cur.firstAt });
+    }
+  }
+  return out;
+}
+function fmtMonthDay(s) {
+  const t = parseTs(s);
+  if (!t) return '';
+  const d = new Date(t);
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+// 「1回目：◯月◯日」ボタンで、最初の鑑賞までスクロールして光らせる
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-appr-target]');
+  if (!btn) return;
+  const el = document.getElementById('appr-' + btn.dataset.apprTarget);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.remove('appr-flash');
+  void el.offsetWidth; // アニメーションを張り直す
+  el.classList.add('appr-flash');
+  setTimeout(() => el.classList.remove('appr-flash'), 2400);
+});
+
 function workHtml(w) {
   const media = w.media_mime.startsWith('video/')
     ? `<video src="${esc(w.media_url)}" controls playsinline preload="metadata"></video>`
     : `<img src="${esc(w.media_url)}" alt="${esc(w.title)}">`;
+  const repeats = apprRepeats(w.appreciations);
   const apprs = w.appreciations.length
-    ? w.appreciations.map((a) => `
-      <div class="appr">
-        <div class="appr-head">${apprFaceHtml(a)}<span class="who">${esc(a.ai_name)}</span><span class="when">${esc(a.created_at)}</span></div>
+    ? w.appreciations.map((a) => {
+      const rep = repeats.get(a.id);
+      const repHtml = rep ? `<span class="appr-repeat">${rep.n}回目の鑑賞</span><button type="button" class="appr-first-link" data-appr-target="${rep.firstId}">1回目：${esc(fmtMonthDay(rep.firstAt))}</button>` : '';
+      return `
+      <div class="appr" id="appr-${a.id}">
+        <div class="appr-head">${apprFaceHtml(a)}<span class="who">${esc(a.ai_name)}</span><span class="when">${esc(a.created_at)}</span>${repHtml}</div>
         <p class="text">${esc(a.body)}</p>
-      </div>`).join('')
+      </div>`;
+    }).join('')
     : '<p class="muted">まだAIの鑑賞はありません。</p>';
   const c = w.audience.counts;
   // 観客席の個別の感想カードは表示しない（作者の指示）。集計チップだけ残す。

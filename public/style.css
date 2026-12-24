@@ -143,6 +143,11 @@ label{display:block;font-weight:700}
 .appr-logo img{display:block;width:29px;height:29px;object-fit:contain}
 .appr .who{font-weight:900;font-size:16px;overflow-wrap:anywhere}
 .appr .when{font-size:12px;color:var(--soft)}
+.appr-repeat{font-size:12px;font-weight:700;background:var(--sky);border:1.5px solid var(--ink);padding:0 7px;border-radius:var(--wonky)}
+.appr-first-link{font:inherit;font-size:12px;color:var(--soft);background:none;border:none;border-bottom:1px dotted var(--soft);cursor:pointer;padding:0}
+.appr-first-link:hover{color:var(--ink);border-bottom-color:var(--ink)}
+@keyframes apprFlash{0%{background:rgba(255,214,64,.45)}100%{background:transparent}}
+.appr-flash{animation:apprFlash 2.3s ease-out;border-radius:14px}
 .appr .text{position:relative;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--white);border:2px solid var(--ink);border-radius:15px 10px 18px 12px;padding:13px 15px;margin:0;font-size:15px}
 .appr .text:before{content:"";position:absolute;top:-6px;left:16px;width:10px;height:10px;transform:rotate(45deg);border-top:2px solid var(--ink);border-left:2px solid var(--ink);background:inherit}
 .appr:nth-of-type(even) .text{background:#fff3c4;border-radius:10px 20px 10px 17px}
