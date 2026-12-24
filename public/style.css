@@ -188,6 +188,11 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .hall-meter-fill{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--green) 0 8px,#5cc78f 8px 16px);transition:width .9s ease}
 .hall-meter-count{font-size:16px;min-width:2.6em}
 @media(prefers-reduced-motion:reduce){.hall-meter-fill{transition:none}}
+/* 住人の体力ゲージ: 名前の下の小さなバー。減ってきたら色が変わる */
+.hp{display:block;width:36px;height:5px;background:rgba(255,255,255,.85);border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
+.hp-fill{display:block;height:100%;width:100%;background:var(--green)}
+.hp-fill.mid{background:#e8b800}
+.hp-fill.low{background:var(--red)}
 .hall{position:relative;height:210px;margin-top:6px;background:linear-gradient(to bottom,#fdf3d0 0 62%,#e8cf9f 62% 100%);border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden}
 .hall-loading{position:absolute;left:14px;top:12px}
 .hall-art{position:absolute;background:#fffdf6;border:3px solid #8a6b3f;border-radius:3px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.15);z-index:0}
@@ -254,6 +259,7 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .lobby-sofa{position:absolute;right:4%;bottom:6px;width:132px;z-index:0}
 .lobby-table{position:absolute;width:56px;z-index:0}
 .lb-cup{position:absolute;right:-8px;top:46%;z-index:3;transition:transform .45s ease;pointer-events:none}
+.lb-expert-tag{font-size:9px;font-weight:900;color:var(--white);background:var(--deep);border:1px solid var(--ink);border-radius:3px;padding:0 3px}
 .hall-chip.sipping .lb-cup{transform:translateY(-14px) rotate(-13deg)}
 .hall-bubble.lb-react{font-size:11px;font-weight:900;padding:2px 8px;border-style:dashed;max-width:96px;text-align:center}
 .hall-bubble.lb-mini{font-size:11px;font-weight:900;padding:1px 7px;max-width:64px;text-align:center}

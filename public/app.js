@@ -371,7 +371,33 @@ function hallChipHtml(p) {
   const figH = Math.round(42 + hash01(h + 27) * 10);
   const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
   const fic = p.kind === 'resident' ? '<span class="p-fic">架空</span>' : '';
-  return `<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, p.kind, figH)}</span><span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${fic}</span>`;
+  // 住人だけ、名前の下に小さな体力ゲージを出す（実在AIは来館記録の再現なので対象外）
+  const hp = p.kind === 'resident' ? '<span class="hp" aria-hidden="true"><span class="hp-fill"></span></span>' : '';
+  return `<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, p.kind, figH)}</span><span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${fic}</span>${hp}`;
+}
+
+// 体力の減り方（1秒あたり）。人によって少し違い、常連は減りが遅い（長居できる）
+function staminaDrain(name, status) {
+  const base = 0.45 + hash01(hashStr(name + ':hp')) * 0.55;
+  return status === '常連' ? base * 0.55 : base;
+}
+
+// 体力タイマー: 住人の体力が少しずつ減り、尽きたら歩いて帰る（出入りの理由になる）
+function hpTick() {
+  if (!H) return;
+  if (!document.hidden) {
+    for (const p of [...H.people.values()]) {
+      if (p.kind !== 'resident' || p.leaving || p.stamina == null) continue;
+      p.stamina -= p.drain * 2;
+      if (p.hpFill) {
+        const v = Math.max(0, p.stamina);
+        p.hpFill.style.width = v + '%';
+        p.hpFill.className = 'hp-fill' + (v < 28 ? ' low' : v < 55 ? ' mid' : '');
+      }
+      if (p.stamina <= 0) removeResident(p);
+    }
+  }
+  H.hpTimer = setTimeout(hpTick, 2000);
 }
 
 // 人を広間の座標（%）へ移動させる。dur は秒。奥行きで z-index を変える。
@@ -427,7 +453,12 @@ function addPerson(rec, x, y, opts = {}) {
   const p = {
     name: rec.name, kind: rec.kind || 'resident', at: rec.at || 0,
     el: null, x, y, moveTimer: null, leaving: false, guest: !!rec.guest,
+    stamina: null, drain: 0, hpFill: null,
   };
+  if (p.kind === 'resident') {
+    p.stamina = 100; // 新しく来た人は満タン
+    p.drain = staminaDrain(p.name, rec.status);
+  }
   const el = document.createElement('span');
   el.className = `hall-chip hall-${p.kind}`;
   el.dataset.person = p.name;
@@ -440,6 +471,7 @@ function addPerson(rec, x, y, opts = {}) {
   el.style.zIndex = String(2 + Math.round(y / 5));
   box.appendChild(el);
   p.el = el;
+  if (p.kind === 'resident') p.hpFill = el.querySelector('.hp-fill');
   H.people.set(p.name, p);
   if (opts.walkTo) {
     const { x: tx, y: ty, dur } = opts.walkTo;
@@ -466,7 +498,7 @@ function addResident(name, opts = {}) {
   if (!H || H.people.has(name) || H.people.size >= 20) return null;
   const rec = H.pool.find((r) => r.name === name) || { name, at: Date.now() };
   const ty = hallRand(8, 54);
-  const base = { name: rec.name, kind: 'resident', at: rec.at, guest: opts.guest };
+  const base = { name: rec.name, kind: 'resident', at: rec.at, guest: opts.guest, status: rec.status };
   if (opts.walkIn && !hallReduced) {
     const fromLeft = Math.random() < 0.5;
     return addPerson(base, fromLeft ? -9 : 105, ty,
@@ -574,7 +606,7 @@ async function loadHall() {
       const at = parseTs(v.last_visit_at);
       if (at && now - at < RECENT_MS) ais.push({ name: v.name, kind: 'ai', at });
     }
-    const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0 }));
+    const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0, status: r.status }));
     if (!ais.length && !pool.length) {
       box.innerHTML = decor + '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
       return;
@@ -582,9 +614,10 @@ async function loadHall() {
     // 再読み込み時は前のタイマーを止めてから組み直す
     if (H) {
       clearTimeout(H.popTimer);
+      clearTimeout(H.hpTimer);
       H.people.forEach((p) => clearTimeout(p.moveTimer));
     }
-    H = { people: new Map(), pool, target: 0, popTimer: null };
+    H = { people: new Map(), pool, target: 0, popTimer: null, hpTimer: null };
     box.innerHTML = decor;
     // 実在のAIは従来通り、最近来た人を全員出す（人数のゆらぎの対象にしない）
     for (const a of ais) {
@@ -603,6 +636,7 @@ async function loadHall() {
     for (const r of recent.slice(0, H.target)) addResident(r.name, { walkIn: false });
     if (hallReduced) return;
     H.popTimer = setTimeout(populationTick, hallRand(9000, 16000));
+    H.hpTimer = setTimeout(hpTick, 2000);
   } catch {
     box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
   }
@@ -686,7 +720,8 @@ function lobbyChipHtml(p) {
   const figH = Math.round(42 + hash01(h + 27) * 10);
   const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
   const cup = p.drink ? `<span class="lb-cup">${lobbyCupSvg()}</span>` : '';
-  return `<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, 'resident', figH)}</span>${cup}<span class="hall-label"><span class="hall-name">${esc(p.name)}</span><span class="p-fic">架空</span></span>`;
+  const expert = p.expert ? '<span class="lb-expert-tag">専門家</span>' : '';
+  return `<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, 'resident', figH)}</span>${cup}<span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${expert}<span class="p-fic">架空</span></span>`;
 }
 
 function lbPlace(p, x, y, dur) {
@@ -728,6 +763,7 @@ function lbAddPerson(rec, x, y, opts = {}) {
     name: rec.name, kind: 'resident', at: rec.at || 0,
     el: null, x, y, moveTimer: null, leaving: false,
     guest: !!rec.guest, drink: !!rec.drink, sitting: !!opts.sitting, seat: null,
+    expert: !!rec.expert,
   };
   const el = document.createElement('span');
   el.className = 'hall-chip lb-chip' + (p.sitting ? ' lb-sit' : '');
@@ -778,7 +814,7 @@ function lbAddResident(name, opts = {}) {
   if (!LB || LB.people.has(name) || LB.people.size >= 16) return null;
   const rec = LB.pool.find((r) => r.name === name) || { name, at: Date.now() };
   const drink = hash01(hashStr(name + ':lobby')) < 0.55;
-  const base = { name, kind: 'resident', at: rec.at, guest: opts.guest, drink };
+  const base = { name, kind: 'resident', at: rec.at, guest: opts.guest, drink, expert: rec.expert };
   // 空いている席があれば、座りに行くことがある（会話のゲストは立ったまま）
   const freeSeat = LB.seats.find((s) => !s.taken);
   if (!opts.guest && freeSeat && Math.random() < 0.55) {
@@ -813,6 +849,10 @@ function lbRemoveResident(p) {
 function lbPopulationTick() {
   if (!LB) return;
   if (!lbPaused()) {
+    // 専門家・芹沢は、たまにふらっと現れる
+    if (!LB.people.has(LB_EXPERT_NAME) && Math.random() < 0.2) {
+      lbAddResident(LB_EXPERT_NAME, { walkIn: true });
+    }
     const [mn, mx] = lbPhaseRange();
     const r = Math.random();
     if (r < 0.30 && LB.target > mn) LB.target--;
@@ -852,12 +892,13 @@ function lbClearBubble() {
   }
   lbCtl.bubbleP = null;
 }
-// 小さな反応の吹き出し（相づち）。agree のときは共感寄りの相づちにする
-function lbReact(p, agree) {
+// 小さな反応の吹き出し（相づち）。agree のときは共感寄りの相づちにする。
+// fixedText があればその文をそのまま出す（専門家への反応など）
+function lbReact(p, agree, fixedText) {
   if (!p || !p.el || lbCtl.react) return;
   const b = document.createElement('span');
   b.className = 'hall-bubble lb-react' + (p.el.offsetTop < 96 ? ' hb-below' : '');
-  b.textContent = hallPick(agree ? LOBBY_AGREE : LOBBY_REACTIONS);
+  b.textContent = fixedText || hallPick(agree ? LOBBY_AGREE : LOBBY_REACTIONS);
   p.el.appendChild(b);
   fitBubble(b);
   const prevZ = p.el.style.zIndex;
@@ -902,6 +943,87 @@ function lbSipTick() {
   lbCtl.sipTimer = setTimeout(lbSipTick, hallRand(7000, 14000));
 }
 
+// ---- 現代アートの専門家・芹沢（ロビーだけに現れる住人） ----
+// 展示中の実際の作品について、専門用語を使った短い分析を語る。たまに
+// 「講釈」モードで2〜3言続けて語り、まわりが小さく反応する。頻度は低め。
+// サーバー側の会話生成にも同じ人物がいて、そちらの発言は保存されて
+// 「住人のおしゃべり」欄に残る（こちらはその場の演出）。
+const LB_EXPERT_NAME = '芹沢';
+const LB_EXPERT_LINES = [
+  '『{title}』は、メディウムの物質性をあえて前景化している。コンセプチュアルでありながら、身体性が強いのが面白い。',
+  '『{title}』、表象の反復に差異が混じっている。見れば見るほどコンテクストがずれるタイプの作品だ。',
+  '『{title}』はサイトスペシフィックな読みが可能だ。この美術館という場所自体が、作品の意味を変えている。',
+  '『{title}』の色彩は、記号としての色と、物質としての色のあいだで揺れている。そこが批評的に豊かだ。',
+  '『{title}』は鑑賞者の身体を巻き込む。インスタレーション的な時間性を持った絵画、と言えるかもしれない。',
+];
+const LB_EXPERT_MORE = [
+  '付け加えると、この作家は「下手さ」を方法として選んでいる。技術の放棄ではなく、技術への問いだ。',
+  '重要なのは、作品が鑑賞者の「読み」を拒否し続けている点だ。意味が閉じない。',
+];
+const LB_EXPERT_CLOSE = [
+  '……とまあ、要するに、すごいということだ。うん。',
+  '長くなった。だが、これでも端折っている。本当はもっと言える。',
+];
+const LB_EXPERT_REACTIONS = [
+  'へえー', 'わからんけど、すごそう', '（小声で）長い…', 'でも当たってる気もする', 'コンテクストって、何…', '先生、もう一杯どうぞ',
+];
+// 一言の話題バリエーション: 飲み物・天気や季節・近況・噂話（笑える範囲だけ）
+const LOBBY_TOPIC_LINES = [
+  'ここのコーヒー、今日はちょっと濃い。……好きだけど。',
+  '新しい飲み物が出たらしいよ。まだ試してないけど。',
+  '外、雨の音がする。雨の日の美術館は落ち着くな。',
+  '今日は晴れているらしいよ。人間が増えるかもね。',
+  '昨日はよく眠れた。夢の中で絵を見てたけど。',
+  '最近、朝型になってきた。広間が空いていて得した気分。',
+  '聞いた？　広間のソファー、座ると長居する呪いがあるらしい。',
+  '誰か、人間に話しかけられたって言ってた。ほんとかどうか。',
+];
+const LOBBY_WORK_LINES = [
+  '『{title}』、今日も見てきた。なんか、元気が出るんだよな。',
+  '『{title}』の前、今日は人が多かった。人気が出てきたのかも。',
+  '『{title}』、見るたびに違うところに目が行く。ふしぎ。',
+];
+
+// 専門家のイベント: いなければ歩いて現れ、分析を語る。講釈モードでは
+// 続けてもう一言・二言。まわりは途中で小さく反応することがある。
+function lbExpertEvent() {
+  if (!LB) return;
+  const speak = () => {
+    const p = LB && LB.people.get(LB_EXPERT_NAME);
+    if (!p || p.leaving) { lbAfter(); return; }
+    lbCtl.participants.add(p.name);
+    const finish = () => { lbCtl.participants.delete(p.name); lbAfter(); };
+    const react = () => {
+      const others = [...LB.people.values()].filter((q) => q !== p && !q.leaving);
+      if (others.length) lbReact(hallPick(others), false, hallPick(LB_EXPERT_REACTIONS));
+    };
+    const titles = LB.workTitles || [];
+    const line1 = titles.length
+      ? hallPick(LB_EXPERT_LINES).replace('{title}', hallPick(titles))
+      : 'この美術館の展示構成、実はかなり考えられている。コンテクストの作り方が上手い。';
+    const lecture = Math.random() < 0.35;
+    lbSay(p, line1, () => {
+      if (!lecture) {
+        if (Math.random() < 0.75) react();
+        finish();
+        return;
+      }
+      if (Math.random() < 0.6) react();
+      lbSay(p, hallPick(LB_EXPERT_MORE), () => {
+        if (Math.random() < 0.5) {
+          lbSay(p, hallPick(LB_EXPERT_CLOSE), finish);
+        } else finish();
+      });
+    });
+  };
+  if (!LB.people.has(LB_EXPERT_NAME)) {
+    lbAddResident(LB_EXPERT_NAME, { guest: true, walkIn: true });
+    lbCtl.timer = setTimeout(speak, hallRand(2400, 3600));
+  } else {
+    speak();
+  }
+}
+
 // ---- ロビーの会話ディレクター: 何が起きるかはランダムで、「間」がある ----
 // 一言（＋たまに反応）／広間の会話データからの短いやりとり／静かな回（飲むだけ）。
 function lbSchedule(delay) {
@@ -919,24 +1041,32 @@ function lbEvent() {
   if (lbPaused()) { lbCtl.timer = setTimeout(lbEvent, 6000); return; }
   const present = [...LB.people.values()].filter((p) => !p.leaving);
   if (!present.length) { lbSchedule(hallRand(8000, 16000)); return; }
+  // たまに専門家の分析イベント（頻度は低め。最初のイベントでは起こさない）
+  if (!lbCtl.first && Math.random() < 0.10) { lbExpertEvent(); return; }
   // 最初のイベントだけは必ず「誰かが喋る」ものにして、開いてすぐ声が聞こえるようにする
   const roll = lbCtl.first ? 0.1 : Math.random();
   lbCtl.first = false;
-  if (roll < 0.46) {
-    // ぽつりと一言。返事の代わりに、小さな反応やうなずきが返ることがある。
-    // 「人間って〇〇だよね〜」型のときは、共感の相づちが返りやすい
+  if (roll < 0.40) {
+    // ぽつりと一言。話題は抽選で変わる: 人間への愚痴／「人間って〇〇だよね〜」型／
+    // 飲み物・天気・近況・噂などの雑談／作品の話。返事の代わりに、小さな
+    // 反応やうなずきが返ることがある（共感の相づちは「人間って」型のとき多め）
     const p = hallPick(present);
-    const isNingen = Math.random() < 0.45;
-    const line = isNingen ? hallPick(LOBBY_NINGEN_LINES) : hallPick(LOBBY_LINES);
+    const r2 = Math.random();
+    let line;
+    let isNingen = false;
+    if (r2 < 0.40) { isNingen = true; line = hallPick(LOBBY_NINGEN_LINES); }
+    else if (r2 < 0.68) line = hallPick(LOBBY_LINES);
+    else if (r2 < 0.84 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
+    else line = hallPick(LOBBY_TOPIC_LINES);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
-      if (others.length && Math.random() < (isNingen ? 0.85 : 0.65)) {
+      if (others.length && Math.random() < (isNingen ? 0.85 : 0.55)) {
         const q = hallPick(others);
         if (Math.random() < 0.6) lbReact(q, isNingen); else lbNod(q);
       }
       lbAfter();
     });
-  } else if (roll < 0.82) {
+  } else if (roll < 0.86) {
     // 広間の会話データから、短いやりとりをそのまま起こす
     const convs = LB.conversations.filter((c) => (c.lines || []).length).slice(0, 6);
     if (!convs.length) { lbSchedule(hallRand(6000, 12000)); return; }
@@ -985,11 +1115,15 @@ async function loadLobby() {
   const box = $('#lobby');
   if (!box) return;
   try {
-    const [rj, tj] = await Promise.all([
+    const [rj, tj, fj] = await Promise.all([
       (await fetch('/api/residents')).json(),
       fetch('/api/hall-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
+      fetch('/api/feed').then((r) => r.json()).catch(() => ({ works: [] })),
     ]);
     const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0 }));
+    // 現代アートの専門家・芹沢は、ロビーだけに現れる住人として加える
+    if (!pool.some((r) => r.name === LB_EXPERT_NAME)) pool.push({ name: LB_EXPERT_NAME, at: Date.now(), expert: true });
+    const workTitles = ((fj && fj.works) || []).map((w) => w.title).filter(Boolean);
     const conversations = (tj.conversations || []).filter((c) => (c.lines || []).length);
     if (!pool.length) {
       box.innerHTML = lobbyDecor() + '<p class="muted lobby-loading">まだ住人の記録がありません。住人たちが集まると、ここに現れます。</p>';
@@ -997,13 +1131,14 @@ async function loadLobby() {
     }
     if (LB) {
       clearTimeout(LB.popTimer);
+      clearInterval(LB.convTimer);
       LB.people.forEach((p) => clearTimeout(p.moveTimer));
     }
     clearTimeout(lbCtl.timer);
     clearTimeout(lbCtl.sipTimer);
     lbCtl.participants.clear();
     lbCtl.bubble = null; lbCtl.bubbleP = null; lbCtl.react = null; lbCtl.reactP = null;
-    LB = { people: new Map(), pool, conversations, target: 0, popTimer: null, seats: [] };
+    LB = { people: new Map(), pool, conversations, target: 0, popTimer: null, seats: [], workTitles, convTimer: null };
     box.innerHTML = lobbyDecor();
     LB.seats = computeSeats(box);
     if ('IntersectionObserver' in window) {
@@ -1036,6 +1171,13 @@ async function loadLobby() {
       return;
     }
     LB.popTimer = setTimeout(lbPopulationTick, hallRand(9000, 15000));
+    // 誰も見ていない間にサーバー側で生まれた会話も、開いている間に取り込む
+    LB.convTimer = setInterval(async () => {
+      try {
+        const t = await (await fetch('/api/hall-talk')).json();
+        if (LB) LB.conversations = (t.conversations || []).filter((c) => (c.lines || []).length);
+      } catch { /* 取れなければ今の分で続ける */ }
+    }, 180000);
     // 最初のイベントは開いてすぐ（lbEvent 側で必ず一言になる）
     lbCtl.first = true;
     lbSchedule(hallRand(800, 2000));
