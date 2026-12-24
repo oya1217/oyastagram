@@ -56,7 +56,7 @@ h1 span:nth-child(5n){color:var(--pink)}
 .room-nav a:nth-child(3){background:var(--green);transform:rotate(-1deg)}
 .room-nav a:nth-child(4){background:var(--pink);transform:rotate(.5deg)}
 .room-nav a:hover{background:var(--white)}
-.museum{max-width:1190px;margin:auto;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:28px;align-items:start;padding:34px 30px 40px}
+.museum{position:relative;max-width:1190px;margin:auto;display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:28px;align-items:start;padding:34px 30px 40px}
 #feed,.side-room{min-width:0}
 #owner-panel,.owner-login{grid-column:1/-1}
 .side-room{display:grid;gap:25px}
@@ -294,3 +294,11 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .hall .stage-door{left:80%;bottom:-4px;transform:translateX(-50%)}
 .lobby .stage-door{left:80%;top:-4px;transform:translateX(-50%)}
 @media(max-width:850px){.walkway{padding:0 16px;height:64px}.walkway-path{left:calc(80% - 10px);width:56px}.walkway-sign{right:calc(20% + 40px);font-size:10px}.stage-door{width:46px}}
+
+/* ---- ページを歩く住人: 広間とロビーの舞台を飛び出して、サイト全体を散歩する ----
+   レイヤーは main 全体を覆い、文字や余白の上を小さな人が歩く。クリックは
+   素通りさせる（pointer-events:none）。作品画像の上は通り過ぎるだけで、
+   長くは塞がないよう、経路は余白・文字・背景のほうへ寄せてある。 */
+.roam-layer{position:absolute;inset:0;z-index:25;pointer-events:none;overflow:hidden}
+.roamer{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;will-change:left,top}
+.roamer .hall-name{font-size:10px}

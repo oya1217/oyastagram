@@ -419,7 +419,7 @@ function placePerson(p, x, y, dur) {
 
 function scheduleMove(p, first) {
   if (hallReduced) return;
-  p.moveTimer = setTimeout(() => movePerson(p), first ? hallRand(800, 4200) : hallRand(2500, 7000));
+  p.moveTimer = setTimeout(() => movePerson(p), first ? hallRand(800, 4200) : hallRand(1600, 4800));
 }
 
 // 壁の絵の前（鑑賞スポット）: ここに来たら、しばらく立ち止まって眺める
@@ -449,8 +449,9 @@ function movePerson(p) {
   const dist = Math.hypot(nx - p.x, (ny - p.y) * 1.7);
   const dur = Math.min(9, Math.max(2.2, dist * 0.38));
   placePerson(p, nx, ny, dur);
-  // 絵の前に着いたら長めに立ち止まる。それ以外は少し休んでからまた歩き出す
-  p.moveTimer = setTimeout(() => movePerson(p), dur * 1000 + (viewing ? hallRand(5000, 11000) : hallRand(2000, 6500)));
+  // 絵の前に着いたら長めに立ち止まる。それ以外は少しだけ休んで、また歩き出す
+  // （速さは上げず、立ち止まる時間を短くして「動きの頻度」を上げる）
+  p.moveTimer = setTimeout(() => movePerson(p), dur * 1000 + (viewing ? hallRand(5000, 11000) : hallRand(1200, 4200)));
 }
 
 function addPerson(rec, x, y, opts = {}) {
@@ -558,7 +559,7 @@ const BUBBLE_MARGIN = 6;
 function fitBubble(b) {
   if (!b || !b.isConnected) return;
   const stage = b.closest('.hall, .lobby');
-  if (!stage) return;
+  if (!stage) { fitBubblePage(b); return; } // ページを歩く住人の吹き出しは画面基準で補正する
   // 横幅は舞台の幅に合わせて決める（小さな反応・音の吹き出しは元の上限のまま）
   if (!b.classList.contains('lb-react') && !b.classList.contains('lb-mini')) {
     b.style.maxWidth = Math.max(150, Math.min(230, stage.clientWidth - 24)) + 'px';
@@ -594,8 +595,48 @@ function fitBubble(b) {
     b.style.setProperty('--bshifty', sy + 'px');
   }
 }
+// ページを歩く住人の吹き出し用: 舞台ではなく「いま見えている画面」と
+// ページレイヤーの上端を基準に、はみ出しを実測して内側へずらす。
+function fitBubblePage(b) {
+  if (!b || !b.isConnected) return;
+  if (!b.classList.contains('lb-react') && !b.classList.contains('lb-mini')) {
+    b.style.maxWidth = Math.max(150, Math.min(230, window.innerWidth - 24)) + 'px';
+  }
+  const layer = b.closest('.roam-layer');
+  const layerTop = layer ? layer.getBoundingClientRect().top : 0;
+  const topLimit = Math.max(BUBBLE_MARGIN, layerTop + BUBBLE_MARGIN);
+  let r = b.getBoundingClientRect();
+  // 上向きで画面（またはレイヤー）の上端からはみ出していたら、下向きに切り替える
+  if (!b.classList.contains('hb-below') && r.top < topLimit) {
+    b.classList.add('hb-below');
+    b.dataset.bshifty = '0';
+    b.style.setProperty('--bshifty', '0px');
+    r = b.getBoundingClientRect();
+  }
+  // 横: 画面の内側へずらす（ずらした量は累積して持ち、しっぽは逆向きに補正される）
+  let sx = parseFloat(b.dataset.bshift || '0');
+  let dx = 0;
+  if (r.left < BUBBLE_MARGIN) dx = BUBBLE_MARGIN - r.left;
+  else if (r.right > window.innerWidth - BUBBLE_MARGIN) dx = window.innerWidth - BUBBLE_MARGIN - r.right;
+  if (dx) {
+    sx += dx;
+    b.dataset.bshift = String(sx);
+    b.style.setProperty('--bshift', sx + 'px');
+    r = b.getBoundingClientRect();
+  }
+  // 縦: 画面の下端・上端へはみ出した分だけずらす
+  let sy = parseFloat(b.dataset.bshifty || '0');
+  let dy = 0;
+  if (r.bottom > window.innerHeight - BUBBLE_MARGIN) dy = window.innerHeight - BUBBLE_MARGIN - r.bottom;
+  else if (r.top < topLimit) dy = topLimit - r.top;
+  if (dy) {
+    sy += dy;
+    b.dataset.bshifty = String(sy);
+    b.style.setProperty('--bshifty', sy + 'px');
+  }
+}
 setInterval(() => {
-  document.querySelectorAll('.hall .hall-bubble, .lobby .hall-bubble').forEach(fitBubble);
+  document.querySelectorAll('.hall .hall-bubble, .lobby .hall-bubble, .roamer .hall-bubble').forEach(fitBubble);
 }, 300);
 
 // ---- 広間とロビーを繋ぐ道: 住人が部屋のあいだを歩いて移動する ----
@@ -904,7 +945,7 @@ function lbPlace(p, x, y, dur) {
 
 function lbScheduleMove(p, first) {
   if (hallReduced || p.sitting) return;
-  p.moveTimer = setTimeout(() => lbMovePerson(p), first ? hallRand(800, 4200) : hallRand(2500, 7000));
+  p.moveTimer = setTimeout(() => lbMovePerson(p), first ? hallRand(800, 4200) : hallRand(1600, 4800));
 }
 
 function lbMovePerson(p) {
@@ -921,7 +962,8 @@ function lbMovePerson(p) {
   const dist = Math.hypot(nx - p.x, (ny - p.y) * 1.7);
   const dur = Math.min(9, Math.max(2.2, dist * 0.38));
   lbPlace(p, nx, ny, dur);
-  p.moveTimer = setTimeout(() => lbMovePerson(p), dur * 1000 + hallRand(2000, 6500));
+  // 広間と同じく、速さはそのままに、休む間を短くして動きの頻度を上げる
+  p.moveTimer = setTimeout(() => lbMovePerson(p), dur * 1000 + hallRand(1200, 4200));
 }
 
 function lbAddPerson(rec, x, y, opts = {}) {
@@ -1485,6 +1527,273 @@ async function loadStats() {
   }
 }
 
+// ---- ページを歩く住人: 舞台を飛び出して、サイト全体を散歩する ----
+// 広間〜ロビーの道だけでなく、ページの上から下まで（各セクションの余白や
+// 文字の上も）を、架空の住人が小さく歩き回る。作品画像の上は通り過ぎる
+// だけで長くは留まらないよう、行き先が画像・動画の上に重なるときは
+// 立ち止まらず素通りする。ときどき立ち止まって一言つぶやく（吹き出しは
+// 散歩者全体で同時に2つまで）。実在のAIはページを歩かない。
+// 人数は常時だいたい 4〜7 人。広間・ロビーにいる名前とは重ねないよう、
+// 出現時は両方の在室名簿を避け、歩いている途中で部屋側に現れた名前は
+// そっと散歩を終える（道を通って移動中の数秒間だけは判定できないことがある）。
+const ROAM_MIN = 4;
+const ROAM_MAX = 7;
+let RM = null; // { pool, roamers: Map, target, tickTimer }
+const roamCtl = { speech: 0 }; // 散歩者の吹き出しは全体で同時に2つまで
+
+function roamLayer() { return document.getElementById('roam-layer'); }
+
+// 広間・ロビーのドアの位置を、ページレイヤー基準のピクセル座標で測る
+function roamDoorPoint(which) {
+  const layer = roamLayer();
+  const door = document.querySelector(which === 'hall' ? '#hall .stage-door' : '#lobby .stage-door');
+  if (!layer || !door) return null;
+  const lr = layer.getBoundingClientRect();
+  const dr = door.getBoundingClientRect();
+  return { x: dr.left + dr.width / 2 - lr.left, y: dr.top + dr.height / 2 - lr.top };
+}
+
+// その地点が作品画像・動画の上かどうか（レイヤーは pointer-events:none なので
+// elementFromPoint は下の要素を返す）。画面外の地点は「上ではない」扱い。
+function roamOnMedia(x, y) {
+  const layer = roamLayer();
+  if (!layer) return false;
+  const lr = layer.getBoundingClientRect();
+  const cx = lr.left + x;
+  const cy = lr.top + y;
+  if (cx < 0 || cy < 0 || cx > window.innerWidth || cy > window.innerHeight) return false;
+  const el = document.elementFromPoint(cx, cy);
+  return !!el && (el.tagName === 'IMG' || el.tagName === 'VIDEO');
+}
+
+const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'flow-section', 'talk-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
+
+// 次の行き先: 近くの散歩（60%）／どこかのセクションの縁（26%）／縦の長旅（14%）。
+// 画像の上に重なる行き先は最大で素通り用に1回だけ許す。
+function roamWaypoint(r) {
+  const layer = roamLayer();
+  const W = layer.clientWidth;
+  const Hh = layer.clientHeight;
+  const m = 30;
+  const clampX = (v) => Math.min(W - m, Math.max(m, v));
+  const clampY = (v) => Math.min(Hh - m, Math.max(m, v));
+  for (let t = 0; t < 5; t++) {
+    let x, y;
+    const roll = Math.random();
+    if (roll < 0.60) {
+      x = clampX(r.x + hallRand(-480, 480));
+      y = clampY(r.y + hallRand(-360, 360));
+    } else if (roll < 0.86) {
+      const secs = ROAM_SECTION_IDS.map((id) => document.getElementById(id)).filter(Boolean);
+      if (secs.length) {
+        const sec = hallPick(secs);
+        const lr = layer.getBoundingClientRect();
+        const sr = sec.getBoundingClientRect();
+        const sx = sr.left - lr.left;
+        const sy = sr.top - lr.top;
+        x = clampX(sx + (Math.random() < 0.5 ? hallRand(8, 70) : sr.width - hallRand(8, 70)));
+        y = clampY(sy + hallRand(12, Math.max(24, sr.height - 12)));
+      } else {
+        x = clampX(hallRand(0, W));
+        y = clampY(hallRand(0, Hh));
+      }
+    } else {
+      x = clampX(hallRand(0, W));
+      y = clampY(r.y + (Math.random() < 0.5 ? -1 : 1) * hallRand(500, 1300));
+    }
+    const media = roamOnMedia(x, y);
+    if (!media || t === 4) return { x, y, media };
+  }
+  return { x: r.x, y: r.y, media: false };
+}
+
+function roamPlace(r, x, y, dur) {
+  r.x = x; r.y = y;
+  r.el.style.transition = dur > 0
+    ? `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity 1s ease`
+    : 'none';
+  r.el.style.left = x + 'px';
+  r.el.style.top = y + 'px';
+  r.el.style.zIndex = String(1 + Math.min(20, Math.round(y / 300)));
+}
+
+function roamClearSpeech(r) {
+  if (!r.bubble) return;
+  r.bubble.remove();
+  r.bubble = null;
+  clearTimeout(r.bubbleTimer);
+  roamCtl.speech = Math.max(0, roamCtl.speech - 1);
+}
+
+// 立ち止まって一言。ロビーの一言バンク（人間って〇〇型・愚痴・雑談・相づち）を
+// 流用し、トーンは従来通り（辛辣NG・笑える範囲）。表示した秒数を返す。
+function roamSpeak(r) {
+  if (!r.el || r.bubble || roamCtl.speech >= 2) return 0;
+  const roll = Math.random();
+  let text;
+  if (roll < 0.42) text = hallPick(LOBBY_NINGEN_LINES);
+  else if (roll < 0.72) text = hallPick(LOBBY_LINES);
+  else if (roll < 0.88) text = hallPick(LOBBY_TOPIC_LINES);
+  else text = hallPick(LOBBY_REACTIONS);
+  const b = document.createElement('span');
+  b.className = 'hall-bubble';
+  b.innerHTML = `<span class="hb-name">${esc(r.name)}</span>${esc(text)}`;
+  r.el.appendChild(b);
+  fitBubble(b);
+  r.bubble = b;
+  roamCtl.speech++;
+  const dur = Math.min(6500, Math.max(2400, 1600 + String(text).length * 55));
+  r.bubbleTimer = setTimeout(() => roamClearSpeech(r), dur);
+  return dur;
+}
+
+// 歩く → 立ち止まる（たまに一言）→ また歩く、の繰り返し
+function roamStep(r) {
+  if (!RM || r.leaving || !r.el) return;
+  if (document.hidden) { r.timer = setTimeout(() => roamStep(r), 4000); return; }
+  const wp = roamWaypoint(r);
+  const dist = Math.hypot(wp.x - r.x, wp.y - r.y);
+  const dur = Math.min(48, Math.max(2.5, dist / r.speed));
+  roamPlace(r, wp.x, wp.y, dur);
+  r.timer = setTimeout(() => {
+    if (!RM || r.leaving || !r.el) return;
+    if (wp.media) { // 画像の上では留まらず、すぐ通り過ぎる
+      r.timer = setTimeout(() => roamStep(r), hallRand(500, 1200));
+      return;
+    }
+    let wait = hallRand(1800, 6500);
+    if (Math.random() < 0.38) {
+      const sd = roamSpeak(r);
+      if (sd) wait = sd + hallRand(500, 1500);
+    }
+    r.timer = setTimeout(() => roamStep(r), wait);
+  }, dur * 1000);
+}
+
+function roamSpawn() {
+  const layer = roamLayer();
+  if (!layer || !RM) return null;
+  const placed = (n) => (H && H.people.has(n)) || (LB && LB.people.has(n)) || RM.roamers.has(n);
+  const cand = RM.pool.filter((n) => !placed(n));
+  if (!cand.length) return null;
+  const name = hallPick(cand);
+  const el = document.createElement('span');
+  el.className = 'roamer';
+  el.dataset.person = name;
+  el.title = `${name}（架空の住人）`;
+  const h = hashStr(name + ':roam');
+  const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
+  el.innerHTML = `<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(name, 'resident', 36)}</span><span class="hall-label"><span class="hall-name">${esc(name)}</span><span class="p-fic">架空</span></span>`;
+  layer.appendChild(el);
+  const r = {
+    name, el, x: 0, y: 0, timer: null, bubble: null, bubbleTimer: null,
+    leaving: false, speed: 34 + hash01(h + 7) * 20, // 34〜54 px/秒。穏やかな速さ
+  };
+  RM.roamers.set(name, r);
+  // 出現の半分は広間・ロビーのドアから、半分はページの端から
+  // （端の場合は、いま見えているあたりの高さに現れる）
+  const door = Math.random() < 0.5 ? roamDoorPoint(Math.random() < 0.5 ? 'hall' : 'lobby') : null;
+  if (door) {
+    r.x = door.x; r.y = door.y;
+    el.style.opacity = '0';
+    roamPlace(r, r.x, r.y, 0);
+    void el.offsetWidth;
+    el.style.transition = 'opacity 1.1s ease';
+    el.style.opacity = '1';
+    r.timer = setTimeout(() => roamStep(r), hallRand(700, 1700));
+  } else {
+    const W = layer.clientWidth;
+    const Hh = layer.clientHeight;
+    const lr = layer.getBoundingClientRect();
+    const viewTop = -lr.top;
+    r.x = Math.random() < 0.5 ? -40 : W + 40;
+    r.y = Math.min(Hh - 30, Math.max(30, viewTop + hallRand(-60, window.innerHeight + 60)));
+    roamPlace(r, r.x, r.y, 0);
+    r.timer = setTimeout(() => roamStep(r), 80);
+  }
+  return r;
+}
+
+// 散歩の終わり: 近くのドアへ入るか、ページの端まで歩いて消える。
+// quick のときは、その場でそっとフェードアウトする（部屋側に同名が現れた場合）
+function roamRetire(r, quick) {
+  if (!r || r.leaving) return;
+  r.leaving = true;
+  clearTimeout(r.timer);
+  roamClearSpeech(r);
+  const layer = roamLayer();
+  if (!layer || quick || hallReduced) {
+    r.el.style.transition = 'opacity .9s ease';
+    r.el.style.opacity = '0';
+    setTimeout(() => { if (r.el) r.el.remove(); if (RM) RM.roamers.delete(r.name); }, 950);
+    return;
+  }
+  const W = layer.clientWidth;
+  const doors = [roamDoorPoint('hall'), roamDoorPoint('lobby')].filter(Boolean);
+  let tx, ty;
+  if (doors.length && Math.random() < 0.7) {
+    doors.sort((a, b) => Math.hypot(a.x - r.x, a.y - r.y) - Math.hypot(b.x - r.x, b.y - r.y));
+    tx = doors[0].x; ty = doors[0].y;
+  } else {
+    tx = r.x < W / 2 ? -44 : W + 44;
+    ty = r.y;
+  }
+  const dist = Math.hypot(tx - r.x, ty - r.y);
+  const dur = Math.min(30, Math.max(2, dist / r.speed));
+  roamPlace(r, tx, ty, dur);
+  setTimeout(() => { if (r.el) r.el.style.opacity = '0'; }, Math.max(0, dur * 1000 - 900));
+  setTimeout(() => { if (r.el) r.el.remove(); if (RM) RM.roamers.delete(r.name); }, dur * 1000 + 250);
+}
+
+// 人数の管理: 目標人数（4〜7）がゆっくり揺らぎ、実際の人数が追いつく。
+// 部屋の中に現れた名前と重なっていたら、その散歩者はそっと消える。
+function roamTick() {
+  if (!RM) return;
+  RM.tickTimer = setTimeout(roamTick, hallRand(4500, 8000));
+  if (document.hidden) return;
+  for (const r of [...RM.roamers.values()]) {
+    if (!r.leaving && ((H && H.people.has(r.name)) || (LB && LB.people.has(r.name)))) roamRetire(r, true);
+  }
+  if (Math.random() < 0.18) {
+    RM.target = Math.max(ROAM_MIN, Math.min(ROAM_MAX, RM.target + (Math.random() < 0.5 ? -1 : 1)));
+  }
+  const active = [...RM.roamers.values()].filter((r) => !r.leaving);
+  if (active.length < RM.target) roamSpawn();
+  else if (active.length > RM.target) roamRetire(hallPick(active), false);
+  else if (Math.random() < 0.10 && active.length) roamRetire(hallPick(active), false); // たまに入れ替わる
+}
+
+async function startRoam() {
+  if (hallReduced || RM) return; // 動きを止める設定では、ページの散歩はしない
+  if (!roamLayer()) return;
+  try {
+    const rj = await (await fetch('/api/residents')).json();
+    // 専門家・芹沢はロビーの人なので、ページの散歩からは外す
+    const pool = (rj.residents || []).map((r) => r.name).filter((n) => n && n !== LB_EXPERT_NAME);
+    if (!pool.length) return;
+    RM = { pool, roamers: new Map(), target: hallRandInt(ROAM_MIN, ROAM_MAX), tickTimer: null };
+    for (let i = 0; i < RM.target; i++) {
+      setTimeout(() => { if (RM && [...RM.roamers.values()].filter((r) => !r.leaving).length < RM.target) roamSpawn(); }, 1200 + i * 1600);
+    }
+    RM.tickTimer = setTimeout(roamTick, 6000);
+  } catch { /* 住人が取れなければ、散歩はなしで普通のページにする */ }
+}
+
+// 画面サイズが変わったら、散歩者をページの中へ戻す
+window.addEventListener('resize', () => {
+  if (!RM) return;
+  const layer = roamLayer();
+  if (!layer) return;
+  const W = layer.clientWidth;
+  const Hh = layer.clientHeight;
+  for (const r of RM.roamers.values()) {
+    if (r.leaving) continue;
+    const nx = Math.min(W - 16, Math.max(-44, r.x));
+    const ny = Math.min(Hh - 16, Math.max(8, r.y));
+    if (nx !== r.x || ny !== r.y) roamPlace(r, nx, ny, 0);
+  }
+});
+
 loadSkill();
 refreshOwnerUI();
 loadFeed();
@@ -1495,3 +1804,4 @@ loadLobby();
 loadFlow();
 loadTalk();
 loadStats();
+startRoam();
