@@ -1123,7 +1123,7 @@ function lbReact(p, agree, fixedText) {
     b.remove();
     if (lbCtl.react === b) { lbCtl.react = null; lbCtl.reactP = null; }
     if (p.el && lbCtl.bubbleP !== p) p.el.style.zIndex = prevZ;
-  }, hallRand(1300, 2100));
+  }, hallRand(2000, 3000));
 }
 // うなずき（吹き出しなしの小さな反応）
 function lbNod(p) {
@@ -1141,7 +1141,7 @@ function lbSip(p, withNote) {
     b.textContent = hallPick(LOBBY_SIP_NOTES);
     p.el.appendChild(b);
     fitBubble(b);
-    setTimeout(() => b.remove(), 1500);
+    setTimeout(() => b.remove(), 2200);
   }
   setTimeout(() => { if (p.el) p.el.classList.remove('sipping'); }, 1700);
 }
@@ -1357,7 +1357,7 @@ function lbEvent() {
 function lbSay(p, text, done) {
   if (!p || !p.el) { if (done) done(); return; }
   lbShowBubble(p, p.name, text);
-  const dur = Math.min(6500, Math.max(2600, 1600 + String(text).length * 55));
+  const dur = Math.min(9500, Math.max(3800, 2300 + String(text).length * 80));
   lbCtl.timer = setTimeout(() => { lbClearBubble(); if (done) done(); }, dur);
 }
 function lbPlayConv(conv, idx) {
@@ -1373,10 +1373,10 @@ function lbPlayConv(conv, idx) {
   const p = LB.people.get(line.name);
   if (!p || p.leaving) { lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), 300); return; }
   lbShowBubble(p, line.name, line.text);
-  const dur = Math.min(7500, Math.max(2800, 1800 + String(line.text).length * 60));
+  const dur = Math.min(11000, Math.max(4000, 2600 + String(line.text).length * 88));
   lbCtl.timer = setTimeout(() => {
     lbClearBubble();
-    lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), hallRand(200, 550));
+    lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), hallRand(150, 400));
   }, dur);
 }
 
@@ -1491,7 +1491,7 @@ function playLatestTalk(box) {
     if (i >= rows.length && talkRevealTimer) { clearInterval(talkRevealTimer); talkRevealTimer = null; }
   };
   reveal();
-  if (i < rows.length) talkRevealTimer = setInterval(reveal, 1100);
+  if (i < rows.length) talkRevealTimer = setInterval(reveal, 1700);
 }
 
 async function loadTalk() {
@@ -1664,7 +1664,7 @@ function roamSpeak(r) {
   fitBubble(b);
   r.bubble = b;
   roamCtl.speech++;
-  const dur = Math.min(6500, Math.max(2400, 1600 + String(text).length * 55));
+  const dur = Math.min(9500, Math.max(3600, 2300 + String(text).length * 80));
   r.bubbleTimer = setTimeout(() => roamClearSpeech(r), dur);
   return dur;
 }
