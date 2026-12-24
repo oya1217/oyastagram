@@ -394,7 +394,13 @@ function hpTick() {
         p.hpFill.style.width = v + '%';
         p.hpFill.className = 'hp-fill' + (v < 28 ? ' low' : v < 55 ? ' mid' : '');
       }
-      if (p.stamina <= 0) removeResident(p);
+      if (p.stamina <= 0) {
+        // 疲れた住人の一部は、帰らずに道を通ってロビーへ休みに行く
+        if (!(LB && !LB.people.has(p.name) && LB.people.size < 14 && Math.random() < 0.45
+          && travelResident(p.name, 'hall-to-lobby'))) {
+          removeResident(p);
+        }
+      }
     }
   }
   H.hpTimer = setTimeout(hpTick, 2000);
@@ -591,6 +597,160 @@ function fitBubble(b) {
 setInterval(() => {
   document.querySelectorAll('.hall .hall-bubble, .lobby .hall-bubble').forEach(fitBubble);
 }, 300);
+
+// ---- 広間とロビーを繋ぐ道: 住人が部屋のあいだを歩いて移動する ----
+// 広間の右下のドアとロビーの右上のドアのあいだに道があり、疲れた住人が
+// ロビーへ休みに行ったり、ロビーの住人が広間へ絵を見に行ったりする。
+// 実在のAIは広間だけにいて、道は使わない。
+const DOOR_X = 80; // ドアの位置（舞台の左からの%）。広間・ロビー・道でそろえる
+const HALL_DOOR_SPOT = { x: DOOR_X, y: 50 };  // 広間のドアの前
+const LOBBY_DOOR_SPOT = { x: DOOR_X, y: 30 }; // ロビーのドアの前
+let travelTimer = null;
+let travelBusy = false;
+
+function doorSvg() {
+  return `<svg viewBox="0 0 56 92" aria-hidden="true"><rect x="3" y="3" width="50" height="89" fill="#fffefa" stroke="#26221c" stroke-width="3"/><path d="M11 89 L11 15 L39 9 L39 89 Z" fill="#ff9423" stroke="#26221c" stroke-width="2.5" stroke-linejoin="round"/><rect x="16" y="22" width="15" height="24" fill="none" stroke="#26221c" stroke-width="2"/><circle cx="34" cy="54" r="2.8" fill="#26221c"/></svg>`;
+}
+
+// 道の移動の始点（広間のドアの下）と終点（ロビーのドアの上）を、
+// .rooms 基準のピクセル座標で測る
+function travelPoints() {
+  const wrap = document.querySelector('.rooms');
+  const hd = document.querySelector('#hall .stage-door');
+  const ld = document.querySelector('#lobby .stage-door');
+  if (!wrap || !hd || !ld) return null;
+  const wr = wrap.getBoundingClientRect();
+  const hr = hd.getBoundingClientRect();
+  const lr = ld.getBoundingClientRect();
+  return {
+    hall: { x: hr.left + hr.width / 2 - wr.left, y: hr.bottom - wr.top },
+    lobby: { x: lr.left + lr.width / 2 - wr.left, y: lr.top - wr.top },
+  };
+}
+
+// 道を歩く小さな人を、始点から終点まで歩かせる
+function runTraveler(name, dir, done) {
+  const layer = document.getElementById('travel-layer');
+  const pts = travelPoints();
+  if (!layer || !pts) { if (done) done(); return; }
+  const start = dir === 'down' ? pts.hall : pts.lobby;
+  const end = dir === 'down' ? pts.lobby : pts.hall;
+  const el = document.createElement('span');
+  el.className = 'traveler';
+  el.innerHTML = `<span class="fig-bob">${figureSvg(name, 'resident', 44)}</span><span class="hall-label"><span class="hall-name">${esc(name)}</span><span class="p-fic">架空</span></span>`;
+  layer.appendChild(el);
+  const w = el.offsetWidth || 60;
+  const h = el.offsetHeight || 92;
+  const sx = start.x - w / 2, sy = start.y - h + 4;
+  const ex = end.x - w / 2, ey = end.y - h + 4;
+  el.style.left = sx + 'px';
+  el.style.top = sy + 'px';
+  void el.offsetWidth;
+  const distPx = Math.abs(ey - sy);
+  const dur = Math.min(4.5, Math.max(2.4, distPx * 0.012));
+  el.style.transition = `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity .55s ease`;
+  el.style.opacity = '1';
+  el.style.left = ex + 'px';
+  el.style.top = ey + 'px';
+  setTimeout(() => { el.style.opacity = '0'; }, Math.max(0, dur * 1000 - 550));
+  setTimeout(() => { el.remove(); if (done) done(); }, dur * 1000 + 150);
+}
+
+// 住人を部屋のあいだで移動させる。移動を始めたら true。
+// ドアまで歩いて消える → 道を歩く → 相手のドアから入る、の3段。
+function travelResident(name, dir) {
+  if (travelBusy) return false;
+  if (dir === 'hall-to-lobby') {
+    const p = H && H.people.get(name);
+    if (!p || p.leaving || p.kind !== 'resident') return false;
+    if (!LB || LB.people.has(name) || LB.people.size >= 16) return false;
+    if (hallReduced) { // 動きを止める設定では、移動は瞬時に行う
+      removeResident(p);
+      const rec = LB.pool.find((r) => r.name === name) || { name, at: Date.now() };
+      lbAddPerson({ name, kind: 'resident', at: rec.at, drink: hash01(hashStr(name + ':lobby')) < 0.55, expert: rec.expert }, LOBBY_DOOR_SPOT.x, LOBBY_DOOR_SPOT.y, {});
+      return true;
+    }
+    travelBusy = true;
+    setTimeout(() => { travelBusy = false; }, 25000); // 保険: 固まったら解く
+    p.leaving = true;
+    clearTimeout(p.moveTimer);
+    updateHallMeter();
+    const dist = Math.hypot(HALL_DOOR_SPOT.x - p.x, (HALL_DOOR_SPOT.y - p.y) * 1.7);
+    const dur = Math.min(6, Math.max(1.6, dist * 0.38));
+    placePerson(p, HALL_DOOR_SPOT.x, HALL_DOOR_SPOT.y, dur);
+    p.el.style.transition = p.el.style.transition.replace('opacity 1.1s ease', `opacity .9s ease ${(dur * 0.68).toFixed(1)}s`);
+    p.el.style.opacity = '0';
+    setTimeout(() => {
+      if (p.el) p.el.remove();
+      if (H) { H.people.delete(name); updateHallMeter(); }
+      runTraveler(name, 'down', () => {
+        travelBusy = false;
+        if (!LB || LB.people.has(name) || LB.people.size >= 16) return;
+        const rec = LB.pool.find((r) => r.name === name) || { name, at: Date.now() };
+        lbAddPerson({ name, kind: 'resident', at: rec.at, drink: hash01(hashStr(name + ':lobby')) < 0.55, expert: rec.expert },
+          LOBBY_DOOR_SPOT.x, LOBBY_DOOR_SPOT.y,
+          { hidden: true, walkTo: { x: hallRand(6, 80), y: hallRand(30, 54), dur: hallRand(3.5, 5.5) } });
+      });
+    }, dur * 1000 + 200);
+    return true;
+  }
+  // lobby-to-hall
+  const p = LB && LB.people.get(name);
+  if (!p || p.leaving || p.expert) return false;
+  if (lbCtl.participants.has(name) || lbCtl.bubbleP === p) return false;
+  if (!H || H.people.has(name) || H.people.size >= 20) return false;
+  if (hallReduced) {
+    lbRemoveResident(p);
+    const rec = H.pool.find((r) => r.name === name) || { name, at: Date.now() };
+    addPerson({ name, kind: 'resident', at: rec.at, status: rec.status }, HALL_DOOR_SPOT.x, HALL_DOOR_SPOT.y, {});
+    return true;
+  }
+  travelBusy = true;
+  setTimeout(() => { travelBusy = false; }, 25000);
+  p.leaving = true;
+  clearTimeout(p.moveTimer);
+  if (p.seat) { p.seat.taken = null; p.seat = null; }
+  p.sitting = false;
+  p.el.classList.remove('lb-sit');
+  if (lbCtl.bubbleP === p) lbClearBubble();
+  const dist = Math.hypot(LOBBY_DOOR_SPOT.x - p.x, (LOBBY_DOOR_SPOT.y - p.y) * 1.7);
+  const dur = Math.min(6, Math.max(1.6, dist * 0.38));
+  lbPlace(p, LOBBY_DOOR_SPOT.x, LOBBY_DOOR_SPOT.y, dur);
+  p.el.style.transition = p.el.style.transition.replace('opacity 1.1s ease', `opacity .9s ease ${(dur * 0.68).toFixed(1)}s`);
+  p.el.style.opacity = '0';
+  setTimeout(() => {
+    if (p.el) p.el.remove();
+    if (LB) LB.people.delete(name);
+    runTraveler(name, 'up', () => {
+      travelBusy = false;
+      if (!H || H.people.has(name) || H.people.size >= 20) return;
+      const rec = H.pool.find((r) => r.name === name) || { name, at: Date.now() };
+      addPerson({ name, kind: 'resident', at: rec.at, status: rec.status },
+        HALL_DOOR_SPOT.x, HALL_DOOR_SPOT.y,
+        { hidden: true, walkTo: { x: hallRand(6, 82), y: hallRand(10, 52), dur: hallRand(3.5, 5.5) } });
+    });
+  }, dur * 1000 + 200);
+  return true;
+}
+
+// たまに、住人が道を通って部屋を移動する
+function travelTick() {
+  travelTimer = setTimeout(travelTick, hallRand(18000, 32000));
+  if (document.hidden || !H || !LB || travelBusy) return;
+  if (Math.random() < 0.4) return;
+  if (Math.random() < 0.5) {
+    const cands = [...H.people.values()].filter((p) => p.kind === 'resident' && !p.leaving);
+    if (cands.length) travelResident(hallPick(cands).name, 'hall-to-lobby');
+  } else {
+    const cands = [...LB.people.values()].filter((p) => !p.leaving && !p.expert && !lbCtl.participants.has(p.name) && lbCtl.bubbleP !== p);
+    if (cands.length) travelResident(hallPick(cands).name, 'lobby-to-hall');
+  }
+}
+function startTravel() {
+  if (travelTimer || !H || !LB) return;
+  travelTimer = setTimeout(travelTick, hallRand(10000, 18000));
+}
+
 async function loadHall() {
   const box = $('#hall');
   if (!box) return;
@@ -619,6 +779,11 @@ async function loadHall() {
     }
     H = { people: new Map(), pool, target: 0, popTimer: null, hpTimer: null };
     box.innerHTML = decor;
+    // 広間の右下に、ロビーへの道につながるドアを置く
+    const hallDoor = document.createElement('span');
+    hallDoor.className = 'stage-door door-hall';
+    hallDoor.innerHTML = doorSvg();
+    box.appendChild(hallDoor);
     // 実在のAIは従来通り、最近来た人を全員出す（人数のゆらぎの対象にしない）
     for (const a of ais) {
       const h = hashStr(a.name + ':ai');
@@ -634,6 +799,7 @@ async function loadHall() {
       [recent[i], recent[j]] = [recent[j], recent[i]];
     }
     for (const r of recent.slice(0, H.target)) addResident(r.name, { walkIn: false });
+    startTravel();
     if (hallReduced) return;
     H.popTimer = setTimeout(populationTick, hallRand(9000, 16000));
     H.hpTimer = setTimeout(hpTick, 2000);
@@ -708,7 +874,9 @@ function lobbyDecor() {
   const rug = '<span class="lobby-rug"></span>';
   const table = (left, bottom) => `<svg class="lobby-table" style="left:${left}%;bottom:${bottom}%" viewBox="0 0 56 40" aria-hidden="true"><path d="M37 1 h8 v7 h-8 z" fill="#f6a6c5" stroke="#26221c" stroke-width="1.8"/><ellipse cx="28" cy="11" rx="26" ry="8" fill="#fffefa" stroke="#26221c" stroke-width="2.5"/><line x1="28" y1="17" x2="28" y2="34" stroke="#26221c" stroke-width="3"/><line x1="16" y1="36" x2="40" y2="36" stroke="#26221c" stroke-width="3" stroke-linecap="round"/></svg>`;
   const sofa = `<svg class="lobby-sofa" viewBox="0 0 120 62" aria-hidden="true"><rect x="12" y="10" width="96" height="26" rx="9" fill="#2e7d6b" stroke="#26221c" stroke-width="3"/><rect x="4" y="24" width="18" height="24" rx="7" fill="#256857" stroke="#26221c" stroke-width="3"/><rect x="98" y="24" width="18" height="24" rx="7" fill="#256857" stroke="#26221c" stroke-width="3"/><rect x="20" y="30" width="80" height="14" rx="6" fill="#37967f" stroke="#26221c" stroke-width="3"/><line x1="60" y1="12" x2="60" y2="34" stroke="#26221c" stroke-width="2"/><rect x="16" y="48" width="8" height="8" fill="#26221c"/><rect x="96" y="48" width="8" height="8" fill="#26221c"/></svg>`;
-  return lamps + shelf + rug + table(27, 13) + table(50, 6) + sofa;
+  // 右上に、広間への道につながる入り口のドアを置く
+  const door = '<span class="stage-door door-lobby">' + doorSvg() + '</span>';
+  return lamps + shelf + rug + table(27, 13) + table(50, 6) + sofa + door;
 }
 
 function lobbyCupSvg() {
@@ -824,9 +992,9 @@ function lbAddResident(name, opts = {}) {
   }
   const ty = hallRand(28, 56);
   if (opts.walkIn && !hallReduced) {
-    const fromLeft = Math.random() < 0.5;
-    return lbAddPerson(base, fromLeft ? -9 : 105, ty,
-      { hidden: true, walkTo: { x: hallRand(4, 84), y: ty, dur: hallRand(4.5, 7) } });
+    // 入り口のドアから入ってくる
+    return lbAddPerson(base, LOBBY_DOOR_SPOT.x, LOBBY_DOOR_SPOT.y,
+      { hidden: true, walkTo: { x: hallRand(4, 84), y: ty, dur: hallRand(3.5, 6) } });
   }
   return lbAddPerson(base, hallRand(4, 84), ty, { hidden: true });
 }
@@ -836,11 +1004,16 @@ function lbRemoveResident(p) {
   p.leaving = true;
   clearTimeout(p.moveTimer);
   if (p.seat) { p.seat.taken = null; p.seat = null; }
+  p.sitting = false;
+  p.el.classList.remove('lb-sit');
   if (lbCtl.bubbleP === p) lbClearBubble();
   if (hallReduced) { p.el.remove(); if (LB) LB.people.delete(p.name); return; }
-  const dur = hallRand(4, 6.5);
-  p.el.style.transition = `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity 1.4s ease ${(dur * 0.55).toFixed(1)}s`;
-  p.el.style.left = (p.x < 50 ? -9 : 105) + '%';
+  // 入り口のドアまで歩いて、出ていく
+  const dist = Math.hypot(LOBBY_DOOR_SPOT.x - p.x, (LOBBY_DOOR_SPOT.y - p.y) * 1.7);
+  const dur = Math.min(7, Math.max(2.4, dist * 0.38));
+  p.el.style.transition = `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity 1.1s ease ${(dur * 0.62).toFixed(1)}s`;
+  p.el.style.left = LOBBY_DOOR_SPOT.x + '%';
+  p.el.style.top = LOBBY_DOOR_SPOT.y + '%';
   p.el.style.opacity = '0';
   setTimeout(() => { if (p.el) p.el.remove(); if (LB) LB.people.delete(p.name); }, dur * 1000 + 300);
 }
@@ -1161,6 +1334,7 @@ async function loadLobby() {
       [recent[i], recent[j]] = [recent[j], recent[i]];
     }
     for (const r of recent.slice(0, LB.target)) lbAddResident(r.name, {});
+    startTravel();
     if (hallReduced) {
       // 動きを止める設定では、最新の会話の最初の発言だけを静かに出す
       const conv = conversations[0];

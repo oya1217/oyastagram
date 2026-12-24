@@ -277,3 +277,20 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .p-fic{font-size:10px;font-weight:900;color:var(--deep);background:var(--pink);border:1px solid var(--ink);border-radius:3px;padding:0 3px}
 @media(max-width:850px){.hall{height:180px}.sky-orb{width:46px;height:46px;right:4%}}
 @media(prefers-reduced-motion:reduce){.hall-chip,.fig-bob,.p-fig{animation:none}}
+
+/* ---- 広間とロビーを繋ぐ道: 住人が部屋のあいだを歩いて移動する ---- */
+.rooms{grid-column:1/-1;position:relative;display:flex;flex-direction:column}
+.walkway{position:relative;height:78px;flex:none;padding:0 19px}
+.walkway-path{position:absolute;top:0;bottom:0;left:calc(80% - 11px);width:66px;transform:translateX(-50%);background:repeating-linear-gradient(to bottom,#e8cf9f 0 10px,#dfc28c 10px 20px);border-left:3px dashed rgba(38,34,28,.5);border-right:3px dashed rgba(38,34,28,.5)}
+.walkway-path:before,.walkway-path:after{content:"";position:absolute;left:-8px;right:-8px;height:7px;background:#8a6b3f;border:2px solid var(--ink);border-radius:3px}
+.walkway-path:before{top:-3px}
+.walkway-path:after{bottom:-3px}
+.walkway-sign{position:absolute;top:50%;right:calc(20% + 48px);transform:translateY(-50%) rotate(-2deg);font-size:11px;font-weight:900;background:var(--white);border:2px solid var(--ink);border-radius:var(--wonky);padding:1px 9px;white-space:nowrap}
+.travel-layer{position:absolute;inset:0;z-index:30;pointer-events:none}
+.traveler{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;opacity:0;will-change:left,top}
+/* 舞台のドア: 広間は下、ロビーは上。位置は道とそろえる（左から80%） */
+.stage-door{position:absolute;width:54px;z-index:1;pointer-events:none;line-height:0}
+.stage-door svg{display:block;width:100%;height:auto}
+.hall .stage-door{left:80%;bottom:-4px;transform:translateX(-50%)}
+.lobby .stage-door{left:80%;top:-4px;transform:translateX(-50%)}
+@media(max-width:850px){.walkway{padding:0 16px;height:64px}.walkway-path{left:calc(80% - 10px);width:56px}.walkway-sign{right:calc(20% + 40px);font-size:10px}.stage-door{width:46px}}
