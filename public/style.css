@@ -189,6 +189,14 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .hall-art img{display:block;width:100%;height:auto;max-height:64px;object-fit:cover}
 .hall-sofa{position:absolute;right:4%;bottom:5px;width:118px;z-index:0}
 .hall-chip{z-index:1}
+.stats-nums{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 14px;font-size:.95rem}
+.stats-nums b{font-size:1.15rem}
+.bars{display:flex;align-items:flex-end;gap:10px;height:128px;padding:0 4px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.bar{width:68%;background:#e9b949;border:2px solid var(--ink);border-radius:6px 6px 0 0}
+.bar-num{font-size:.78rem;font-weight:700}
+.bar-date{font-size:.72rem;opacity:.65}
+.stats-detail{margin-top:10px}
 .hall-chip{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;animation:wander var(--dur,10s) ease-in-out infinite;animation-delay:var(--delay,0s);will-change:transform}
 .fig-bob{display:block;animation:bob 2.8s ease-in-out infinite}
 .fig-svg{display:block}
