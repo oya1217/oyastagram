@@ -64,6 +64,12 @@ h1 span:nth-child(5n){color:var(--pink)}
 .card h2,.section-title{font-size:22px;line-height:1.35;letter-spacing:.015em;font-weight:900;margin:0 0 15px}
 .section-title{display:inline-block;font-size:27px;background:var(--yellow);border:var(--outline);border-radius:var(--wonky);padding:5px 22px;transform:rotate(-2deg);margin:0 0 20px}
 .library-card{background:var(--white)}
+.word-main{margin:2px 0 6px}
+.word-text{font-size:clamp(26px,4vw,34px);font-weight:900;line-height:1.2}
+.word-reading{font-size:14px;color:var(--soft);margin-left:8px}
+.word-cat{display:inline-block;font-size:12px;font-weight:700;border:2px solid var(--soft);border-radius:999px;padding:0 8px;margin-left:8px;vertical-align:middle}
+.word-meaning{font-size:15px;margin:0 0 4px}
+.word-example{font-size:14px;color:var(--soft);margin:0}
 .paper-entry{border-top:2px dashed var(--soft);padding:13px 2px 11px}
 .paper-entry:first-child{border-top:none;padding-top:0}
 .paper-title{font-size:16px;line-height:1.5;font-weight:700;margin:0 0 3px}

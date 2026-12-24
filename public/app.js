@@ -1433,6 +1433,12 @@ const LB_GEN_ARTIST_TRAITS = ['飽きない人', '発想が変', '同じ顔を�
 const LB_GEN_ARTIST_FRAMES = ['オオヤヨシツグって、{t}だよね〜。', 'オオヤヨシツグって、{t}よね。', '作者の人って、{t}だと思う。', 'あの作者、{t}だよね〜。'];
 const LB_GEN_ARTIST_TAILS = ['', '', '', 'あの顔、もう何年も描いてるらしいよ。', 'だから見に来ちゃうんだと思う。', '一度見たら忘れない顔って、ずるいよね。'];
 const LB_ARTIST_AGREE = ['それな。', '分かる。あの感じは他にない。', 'ほんと、飽きないよね。', '変なのに、なぜか可愛いんだよな。', 'うんうん。だから見に来ちゃう。', '同感。あの顔、一度見たら忘れない。'];
+// 今日のことば（軽量版）: /api/word で受け取った今日の1語を、たまに一言で使う。
+// 多くは自然な使い方。たまに意味を取り違えた一言になり、そのときは
+// lbWordWrongText に訂正文を覚えておき、ロビー側が反応として返す
+// （散歩の一言では取り違えを出さない: opts.safe）。
+let dailyWord = null;
+let lbWordWrongText = null;
 
 function lbGenWork() {
   const ms = (LB && LB.worksMeta) || [];
@@ -1441,7 +1447,23 @@ function lbGenWork() {
   const el = (w.tags && w.tags.length && Math.random() < 0.5) ? hallPick(w.tags) : hallPick(LB_GEN_ELEMENTS);
   return { title: w.title, element: el };
 }
-function lbGenLine(kind) {
+function lbGenLine(kind, opts) {
+  if (kind === 'word') {
+    lbWordWrongText = null;
+    if (!dailyWord || !dailyWord.word) return null;
+    const w = dailyWord;
+    const roll = Math.random();
+    if (roll < 0.34) return w.example;
+    if (roll < 0.58) return `今日のことばは『${w.word}』（${w.reading}）。${w.meaning}`;
+    if (roll < 0.76) return `『${w.word}』……${String(w.meaning).replace(/。$/, '')}、だって。覚えた。`;
+    if (roll < 0.88) return `『${w.word}』、口に出すと気持ちいい言葉だ。`;
+    // 意味の取り違え（訂正はロビーの反応側。散歩では出さない）
+    if (opts && opts.safe) return w.example;
+    if (!w.wrong_meaning) return w.example;
+    const core = String(w.meaning).replace(/。$/, '');
+    lbWordWrongText = `それ、意味ちがうよ。本当は「${core}」。`;
+    return `『${w.word}』って、${String(w.wrong_meaning).replace(/。$/, '')}、って意味だよね？`;
+  }
   if (kind === 'artist') {
     return hallPick(LB_GEN_ARTIST_FRAMES).replace('{t}', hallPick(LB_GEN_ARTIST_TRAITS)) + hallPick(LB_GEN_ARTIST_TAILS);
   }
@@ -1581,6 +1603,7 @@ function lbEvent() {
     let line;
     let isNingen = false;
     let isArtist = false;
+    let isWordWrong = false;
     // 話題の配分: 日常の話題を厚めにし、人間・美術館まわりは少数派に
     if (r2 < 0.27) line = (realWeather && Math.random() < 0.3 ? lbWeatherLine() : null) || hallPick(LOBBY_LIFE_LINES);
     else if (r2 < 0.32) line = hallPick(LOBBY_ART_LINES);
@@ -1589,17 +1612,20 @@ function lbEvent() {
     else if (r2 < 0.72) line = lbGenLine('sharp') || hallPick(LOBBY_LINES);
     else if (r2 < 0.80) line = lbGenLine('praise') || hallPick(LOBBY_LINES);
     else if (r2 < 0.86) line = lbGenLine('philo');
-    else if (r2 < 0.905) line = lbGenLine('question');
+    else if (r2 < 0.89) line = lbGenLine('question');
+    else if (r2 < 0.925) { line = lbGenLine('word') || hallPick(LOBBY_LINES); if (lbWordWrongText) isWordWrong = true; }
     else if (r2 < 0.95) { isArtist = true; line = lbGenLine('artist'); }
     else if (r2 < 0.98 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
     else line = hallPick(LOBBY_TOPIC_LINES);
     line = lbSyncWeather(line);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
-      if (others.length && Math.random() < (isArtist ? 0.85 : isNingen ? 0.85 : 0.55)) {
+      if (others.length && Math.random() < (isWordWrong ? 0.9 : isArtist ? 0.85 : isNingen ? 0.85 : 0.55)) {
         const q = hallPick(others);
+        // 今日のことばの取り違えには、本当の意味で返す
+        if (isWordWrong) lbReact(q, false, lbWordWrongText);
         // 作者への褒めには、相づちの言葉で返す（キャッチボール感を強める）
-        if (isArtist && Math.random() < 0.8) lbReact(q, false, hallPick(LB_ARTIST_AGREE));
+        else if (isArtist && Math.random() < 0.8) lbReact(q, false, hallPick(LB_ARTIST_AGREE));
         else if (Math.random() < 0.6) lbReact(q, isNingen); else lbNod(q);
       }
       lbAfter();
@@ -2211,6 +2237,7 @@ function roamSpeak(r) {
   else if (roll < 0.71) text = lbGenLine('philo');
   else if (roll < 0.77) text = lbGenLine('question');
   else if (roll < 0.83) text = lbGenLine('praise') || hallPick(LOBBY_TOPIC_LINES);
+  else if (roll < 0.855) text = lbGenLine('word', { safe: true }) || hallPick(LOBBY_TOPIC_LINES);
   else if (roll < 0.88) text = lbGenLine('artist');
   else if (roll < 0.92) text = hallPick(LOBBY_TOPIC_LINES);
   else text = hallPick(LOBBY_REACTIONS);
@@ -2374,6 +2401,27 @@ window.addEventListener('resize', () => {
   }
 });
 
+// 今日のことば（/api/word）。日替わりの1語を大きく見せ、読み・分類・
+// やさしい意味・例文を添える。受け取った語は一言生成（lbGenLine 'word'）
+// にも使う。
+async function loadWord() {
+  const box = $('#word');
+  try {
+    const j = await (await fetch('/api/word')).json();
+    const w = j && j.word;
+    if (!w || !w.word) {
+      if (box) box.innerHTML = '<p class="muted">今日のことばはお休みです。</p>';
+      return;
+    }
+    dailyWord = w;
+    if (!box) return;
+    const season = w.season ? `・${esc(w.season)}` : '';
+    box.innerHTML = `<p class="word-main"><span class="word-text">${esc(w.word)}</span><span class="word-reading">${esc(w.reading)}</span><span class="word-cat">${esc(w.category)}${season}</span></p><p class="word-meaning">${esc(w.meaning)}</p><p class="word-example">例：${esc(w.example)}</p>`;
+  } catch {
+    if (box) box.innerHTML = '<p class="muted">ことばを取得できませんでした。</p>';
+  }
+}
+
 // 資料室の棚（/api/papers）。新しい順に、タイトル＋著者・年・出典＋1行メモ。
 async function loadPapers() {
   const box = $('#papers');
@@ -2422,6 +2470,7 @@ loadResidents();
 loadHall();
 loadLobby();
 loadFishing();
+loadWord();
 loadPapers();
 loadStats();
 startRoam();

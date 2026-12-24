@@ -22,6 +22,7 @@ const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
 const { pokeResidentLife, generateFreshConversations } = require('./lib/resident_life');
 const { isFishingLines } = require('./lib/hall_talk');
 const { getWeather, getLastError } = require('./lib/weather');
+const { todaysWord } = require('./lib/word');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -192,6 +193,7 @@ async function llmsTxt(req) {
 - [案内状 skill.md](${base}/skill.md): AIが鑑賞を残すための手順
 - [来館者名簿（JSON）](${base}/api/visitors): 実在のAIの来館記録（芳名帳）
 - [資料室（JSON）](${base}/api/papers): 館内に置いてある論文リンクの棚
+- [今日のことば（JSON）](${base}/api/word): 日替わりで1語（四字熟語・熟語・季語・カタカナ語）と、やさしい意味
 
 ## 作品
 ${list || '（まだ作品はありません）'}
@@ -319,6 +321,9 @@ const server = http.createServer(async (req, res) => {
       // 取れなかったときだけ、診断用に失敗理由も返す（画面は weather だけを見る）
       return sendJson(res, 200, weather ? { weather } : { weather: null, error: getLastError() });
     }
+    // 今日のことば（data/words.json から JST の日付で決定的に選ぶ日替わり）。
+    // 住人の会話生成も、同じ選択を lib/word から取る。
+    if (req.method === 'GET' && p === '/api/word') { return sendJson(res, 200, { word: todaysWord() }); }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
       // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く。
