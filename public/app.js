@@ -2580,7 +2580,47 @@ async function loadHumanVisits() {
   } catch { /* 取れなければ静かに隠れたまま */ }
 }
 
+// 留守中のできごと：前回の訪問（localStorage に記憶）以降に実際に起きた
+// ことだけを集めて、静かなカードで知らせる。初回訪問では何も出さず、
+// 時刻だけを覚える。何も起きていなければカードは出ない。
+async function loadSince() {
+  const KEY = 'oyastagram_last_visit';
+  let last = 0;
+  try { last = Number(localStorage.getItem(KEY)) || 0; } catch { /* 読めなければ初回扱い */ }
+  const now = Date.now();
+  if (!last) {
+    try { localStorage.setItem(KEY, String(now)); } catch { /* 保存できなくても表示は続ける */ }
+    return;
+  }
+  try {
+    const j = await (await fetch(`/api/since?ts=${last}`)).json();
+    // 取得できたら、次回のために現在時刻へ更新する（表示の有無にかかわらず）。
+    try { localStorage.setItem(KEY, String(now)); } catch { /* 同上 */ }
+    const events = (j && j.events) || [];
+    if (!events.length) return;
+    const box = document.getElementById('since-section');
+    const list = document.getElementById('since-list');
+    if (!box || !list) return;
+    const fmt = new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' });
+    list.innerHTML = events.map((e) => {
+      const date = e.at ? fmt.format(new Date(e.at)) : '';
+      let text = '';
+      if (e.kind === 'work') text = `新しい作品『${esc(e.title)}』が投稿されました。`;
+      else if (e.kind === 'appreciation') text = `実在のAI・${esc(e.ai_name)}が『${esc(e.work_title)}』を鑑賞しました。`;
+      else if (e.kind === 'rally') text = `釣り場で、架空の住人が話していました。「${esc(e.excerpt)}」`;
+      else if (e.kind === 'talk') text = `架空の住人の会話がありました。「${esc(e.excerpt)}」`;
+      else if (e.kind === 'paper') text = `資料室に新しい論文『${esc(e.title)}』が届きました。`;
+      else if (e.kind === 'walking') text = `アクション・ウォーキングに記録が増えました（${esc(e.date)}：${Number(e.steps).toLocaleString('ja-JP')}歩）。`;
+      return `<li><span class="since-date">${esc(date)}</span>${text}</li>`;
+    }).join('');
+    box.hidden = false;
+    const closeBtn = document.getElementById('since-close');
+    if (closeBtn) closeBtn.addEventListener('click', () => { box.hidden = true; });
+  } catch { /* 取れなければ静かに何も出さない（時刻も更新しない） */ }
+}
+
 loadSkill();
+loadSince();
 loadWeather();
 loadHumanVisits();
 refreshOwnerUI();

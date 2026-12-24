@@ -71,6 +71,16 @@ function isOwner(req) {
   return h && h === OWNER_TOKEN;
 }
 
+// created_at を epoch ms にする。SQLite は "YYYY-MM-DD HH:MM:SS"（UTC、
+// タイムゾーン表記なし）、Supabase は ISO 文字列で返るため両対応にする。
+function createdMs(s) {
+  if (!s) return 0;
+  const str = String(s).trim();
+  const hasTz = /[zZ]$/.test(str) || /[+-]\d{2}:?\d{2}$/.test(str);
+  const t = Date.parse(hasTz ? str : str.replace(' ', 'T') + 'Z');
+  return Number.isFinite(t) ? t : 0;
+}
+
 // その場生成の会話（/api/hall-talk/fresh）の共有キャッシュ。
 // 生成バッチはサーバー全体で最大3分に1回まで（DBへの書き込みを抑える）。
 const FRESH_TALK_INTERVAL_MS = 3 * 60 * 1000;
@@ -342,6 +352,57 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
     // アクション・ウォーキング（data/walking.json）。作者の実際の日次歩数。
     if (req.method === 'GET' && p === '/api/walking') { return sendJson(res, 200, { days: walkingData() }); }
+    // 留守中のできごと：ts（epoch ms）以降に実際に起きたことだけを分類して返す。
+    // 新しい作品／実在AIの鑑賞／釣り場のラリー／架空の住人の会話1件／
+    // 資料室の新しい論文／アクション・ウォーキングの新しい記録。
+    // 論文は data/papers.json の added（JSTの日付）しか時刻情報がないため、
+    // その日の終わり（JST 23:59:59）を到着時刻として扱う。歩行記録も同様。
+    if (req.method === 'GET' && p === '/api/since') {
+      const rawTs = Number(url.searchParams.get('ts'));
+      if (!Number.isFinite(rawTs) || rawTs <= 0) return sendJson(res, 400, { error: 'ts (epoch ms) is required' });
+      const since = Math.min(rawTs, Date.now());
+      const events = [];
+      const works = await store.listWorks();
+      for (const w of works) {
+        const at = createdMs(w.created_at);
+        if (at > since) events.push({ kind: 'work', title: w.title, at });
+      }
+      for (const w of works) {
+        for (const a of await store.listAppreciations(w.id)) {
+          const at = createdMs(a.created_at);
+          if (at > since) events.push({ kind: 'appreciation', ai_name: a.ai_name, work_title: w.title, at });
+        }
+      }
+      let talkUsed = false;
+      for (const c of await store.listConversations(50)) {
+        const at = createdMs(c.created_at);
+        if (at <= since) continue;
+        const first = (c.lines || []).find((l) => l && l.text);
+        const excerpt = first ? String(first.text).slice(0, 60) : '';
+        if (isFishingLines(c.lines)) {
+          events.push({ kind: 'rally', excerpt, at });
+        } else if (!talkUsed) {
+          talkUsed = true;
+          events.push({ kind: 'talk', excerpt, at });
+        }
+      }
+      for (const paper of papersData()) {
+        if (!paper.added) continue;
+        const at = Date.parse(`${paper.added}T23:59:59+09:00`);
+        if (Number.isFinite(at) && at > since) events.push({ kind: 'paper', title: paper.title, at });
+      }
+      for (const d of walkingData()) {
+        const at = Date.parse(`${d.date}T23:59:59+09:00`);
+        if (Number.isFinite(at) && at > since) events.push({ kind: 'walking', date: d.date, steps: d.steps, at });
+      }
+      const cap = { appreciation: 3, work: 2, rally: 2, paper: 2, walking: 2, talk: 1 };
+      const seenCount = {};
+      const picked = events
+        .sort((a, b) => b.at - a.at)
+        .filter((e) => { seenCount[e.kind] = (seenCount[e.kind] || 0) + 1; return seenCount[e.kind] <= (cap[e.kind] || 1); })
+        .slice(0, 6);
+      return sendJson(res, 200, { since, events: picked });
+    }
     // 東京の実際の天気（Open-Meteo、サーバー側で約60分キャッシュ）。
     // 取得できなければ weather: null（画面では静かに隠れる）。
     if (req.method === 'GET' && p === '/api/weather') {

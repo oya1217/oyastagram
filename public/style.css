@@ -236,6 +236,15 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .life-meter-note{font-size:12px;margin:0}
 .weather-line{font-size:13px;margin:7px 0 0;color:var(--soft)}
 .visit-line{font-size:11px;margin:0 0 6px;color:var(--soft);opacity:.75}
+/* 留守中のできごと: 再訪時だけ静かに現れるカード */
+.since-card{grid-column:1/-1;padding:14px 19px}
+.since-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.since-card h2{font-size:17px;margin:0 0 4px}
+.since-hello{margin:0 0 6px}
+.since-list{margin:0;padding:0;list-style:none}
+.since-list li{font-size:14px;line-height:1.65;padding:4px 0;border-top:1px dashed var(--soft)}
+.since-date{color:var(--soft);font-size:12px;margin-right:8px;white-space:nowrap}
+.since-close{background:none;border:none;font-size:20px;line-height:1;cursor:pointer;color:var(--soft);padding:2px 6px}
 .weather-glyph{margin-right:.45em;font-size:14px}
 /* 住人の体力ゲージ: 名前の下の小さなバー。減ってきたら色が変わる */
 .hp{display:block;width:36px;height:5px;background:rgba(255,255,255,.85);border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
