@@ -485,3 +485,7 @@ html[data-phase="day"] .title-area::before{opacity:.18}
 html[data-phase="evening"] .title-area::before{opacity:.6}
 html[data-phase="night"] .title-area::before{opacity:.95}
 html[data-phase="deep"] .title-area::before{opacity:1}
+/* 文字色は1色に統一する（黄・白・ピンクの混在が星と重なって読みにくかった）。
+   文字ごとの傾き（transform）は元の指定のまま残し、色だけを上書きする。 */
+h1.site-title{color:#fff6dd}
+h1.site-title span,h1.site-title span:nth-child(3n),h1.site-title span:nth-child(5n){color:#fff6dd}
