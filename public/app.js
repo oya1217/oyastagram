@@ -250,8 +250,61 @@ function workHtml(w) {
   </article>`;
 }
 
-async function loadFeed() {
+// 作品は最新作を1点だけ大きく展示し、残りはアーカイブのタイルから開く。
+let feedWorks = [];
+let featuredId = null; // null = 最新作
+
+function tileHtml(w) {
+  const thumb = w.media_mime.startsWith('video/')
+    ? `<video src="${esc(w.media_url)}" preload="metadata" muted playsinline></video>`
+    : `<img src="${esc(w.media_url)}" alt="" loading="lazy">`;
+  return `
+  <button type="button" class="archive-tile" data-work-id="${w.id}" aria-label="「${esc(w.title)}」を大きく見る">
+    <span class="tile-media">${thumb}</span>
+    <span class="tile-title">${esc(w.title)}</span>
+  </button>`;
+}
+
+function renderFeed() {
   const box = $('#works');
+  const works = feedWorks;
+  $('#empty-feed').hidden = works.length > 0;
+  if (!works.length) {
+    box.innerHTML = '';
+    $('#archive-block').hidden = true;
+    return;
+  }
+  const newest = works[0]; // /api/feed は新しい順
+  const featured = works.find((w) => w.id === featuredId) || newest;
+  const isNewest = featured.id === newest.id;
+  const back = isNewest ? '' : '<p class="back-newest"><button type="button" class="sub" id="back-newest">最新の展示に戻る</button></p>';
+  box.innerHTML = back + workHtml(featured);
+  box.querySelectorAll('[data-audience]').forEach((b) => {
+    b.addEventListener('click', () => callAudience(b.dataset.audience, b));
+  });
+  const backBtn = $('#back-newest');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      featuredId = null;
+      renderFeed();
+      $('#feed').scrollIntoView({ block: 'start' });
+    });
+  }
+  const rest = works.filter((w) => w.id !== featured.id);
+  const block = $('#archive-block');
+  block.hidden = rest.length === 0;
+  const grid = $('#archive-grid');
+  grid.innerHTML = rest.map(tileHtml).join('');
+  grid.querySelectorAll('[data-work-id]').forEach((t) => {
+    t.addEventListener('click', () => {
+      featuredId = Number(t.dataset.workId);
+      renderFeed();
+      $('#feed').scrollIntoView({ block: 'start' });
+    });
+  });
+}
+
+async function loadFeed() {
   let j;
   try {
     const res = await fetch('/api/feed');
@@ -263,11 +316,8 @@ async function loadFeed() {
     return;
   }
   $('#feed-status').hidden = true;
-  box.innerHTML = j.works.map(workHtml).join('');
-  $('#empty-feed').hidden = j.works.length > 0;
-  box.querySelectorAll('[data-audience]').forEach((b) => {
-    b.addEventListener('click', () => callAudience(b.dataset.audience, b));
-  });
+  feedWorks = j.works;
+  renderFeed();
 }
 
 // 来館者の印（色＋形の記号）をインラインSVGで描く。作者の顔は使わない。
