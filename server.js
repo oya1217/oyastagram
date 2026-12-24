@@ -116,6 +116,48 @@ function baseUrl(req) {
   return `${proto}://${host}`;
 }
 
+// 館内のデータ集計（作品数・AIの鑑賞数・住人の反応、直近7日の日別グラフ用）。
+async function statsData() {
+  const works = await store.listWorks();
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const buckets = new Map();
+  for (let i = 6; i >= 0; i--) {
+    const key = fmt.format(new Date(Date.now() - i * 86400000));
+    buckets.set(key, { date: key, reactions: 0, comments: 0 });
+  }
+  const todayKey = fmt.format(new Date());
+  const counts = { view: 0, like: 0, comment: 0, pass: 0 };
+  let appreciations = 0;
+  let todayReactions = 0;
+  let todayComments = 0;
+  for (const w of works) {
+    appreciations += (await store.listAppreciations(w.id)).length;
+    const reactions = await store.listReactionsWithNames(w.id);
+    for (const r of reactions) {
+      counts[r.kind] = (counts[r.kind] || 0) + 1;
+      const key = fmt.format(new Date(r.created_at));
+      const b = buckets.get(key);
+      if (b) {
+        b.reactions++;
+        if (r.kind === 'comment') b.comments++;
+      }
+      if (key === todayKey) {
+        todayReactions++;
+        if (r.kind === 'comment') todayComments++;
+      }
+    }
+  }
+  const residents = await store.listResidentsRaw();
+  return {
+    works: works.length,
+    appreciations,
+    audience_counts: counts,
+    residents: residents.length,
+    daily: [...buckets.values()],
+    today: { reactions: todayReactions, comments: todayComments },
+  };
+}
+
 async function llmsTxt(req) {
   const base = baseUrl(req);
   const works = await store.listWorks();
@@ -245,11 +287,13 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/skill.md') { logAiVisit(); return send(res, 200, skillMd(req), MIME['.md']); }
 
     // ---- API ----
-    if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }
+    if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }    
+    if (req.method === 'GET' && p === '/api/stats') { return sendJson(res, 200, await statsData()); }
     if (req.method === 'GET' && p === '/api/visitors') { pokeResidentLife(); return sendJson(res, 200, { visitors: await visitorsData() }); }
     if (req.method === 'GET' && p === '/api/residents') {
       pokeResidentLife();
       const residents = (await store.listResidentsRaw()).map(parseResident);
+      
       return sendJson(res, 200, { residents });
     }
 
