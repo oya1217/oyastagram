@@ -2666,6 +2666,16 @@ function openFoldForHash() {
 window.addEventListener('hashchange', openFoldForHash);
 openFoldForHash();
 
+// ナビの「その他」ドロップダウン: リンクを押したら閉じ、外側を押しても閉じる。
+const navMore = document.getElementById('nav-more');
+if (navMore) {
+  navMore.querySelectorAll('.nav-more-panel a').forEach(a =>
+    a.addEventListener('click', () => { navMore.open = false; }));
+  document.addEventListener('click', (e) => {
+    if (navMore.open && !navMore.contains(e.target)) navMore.open = false;
+  });
+}
+
 loadSkill();
 loadSince();
 loadWeather();
