@@ -63,6 +63,14 @@ h1 span:nth-child(5n){color:var(--pink)}
 .card{background:var(--paper);border:var(--outline);border-radius:var(--wonky);padding:19px;margin:0;min-width:0}
 .card h2,.section-title{font-size:22px;line-height:1.35;letter-spacing:.015em;font-weight:900;margin:0 0 15px}
 .section-title{display:inline-block;font-size:27px;background:var(--yellow);border:var(--outline);border-radius:var(--wonky);padding:5px 22px;transform:rotate(-2deg);margin:0 0 20px}
+.library-card{background:var(--white)}
+.paper-entry{border-top:2px dashed var(--soft);padding:13px 2px 11px}
+.paper-entry:first-child{border-top:none;padding-top:0}
+.paper-title{font-size:16px;line-height:1.5;font-weight:700;margin:0 0 3px}
+.paper-title a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.paper-title a:hover{color:var(--deep)}
+.paper-meta{font-size:13px;color:var(--soft);margin:0 0 3px}
+.paper-memo{font-size:14px;margin:0}
 #invitation{background:var(--yellow)}
 #visitors-section{background:var(--green)}
 #residents-section{background:var(--pink)}

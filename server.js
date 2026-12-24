@@ -117,6 +117,19 @@ function baseUrl(req) {
   return `${proto}://${host}`;
 }
 
+// 資料室の棚（data/papers.json）。更新はファイル編集＋pushのみで、DBは使わない。
+// ファイルが無い・壊れている場合は空の棚として扱う。
+function papersData() {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'data', 'papers.json'), 'utf8');
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr.filter((p) => p && p.title && p.url);
+  } catch {
+    return [];
+  }
+}
+
 // 館内のデータ集計（作品数・AIの鑑賞数・住人の反応、直近7日の日別グラフ用）。
 async function statsData() {
   const works = await store.listWorks();
@@ -171,6 +184,7 @@ async function llmsTxt(req) {
 - [フィード（JSON）](${base}/api/feed): 全作品とAI鑑賞記録の一覧
 - [案内状 skill.md](${base}/skill.md): AIが鑑賞を残すための手順
 - [来館者名簿（JSON）](${base}/api/visitors): 実在のAIの来館記録（芳名帳）
+- [資料室（JSON）](${base}/api/papers): 館内に置いてある論文リンクの棚
 
 ## 作品
 ${list || '（まだ作品はありません）'}
@@ -290,6 +304,7 @@ const server = http.createServer(async (req, res) => {
     // ---- API ----
     if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }    
     if (req.method === 'GET' && p === '/api/stats') { return sendJson(res, 200, await statsData()); }
+    if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
       // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く

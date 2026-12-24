@@ -2218,6 +2218,23 @@ window.addEventListener('resize', () => {
   }
 });
 
+// 資料室の棚（/api/papers）。新しい順に、タイトル＋著者・年・出典＋1行メモ。
+async function loadPapers() {
+  const box = $('#papers');
+  if (!box) return;
+  try {
+    const j = await (await fetch('/api/papers')).json();
+    const papers = j.papers || [];
+    if (!papers.length) {
+      box.innerHTML = '<p class="muted">まだ論文がありません。</p>';
+      return;
+    }
+    box.innerHTML = papers.map((p) => `<article class="paper-entry"><h3 class="paper-title"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3><p class="paper-meta">${esc(p.author)}（${esc(String(p.year))}）／${esc(p.source)}</p><p class="paper-memo">${esc(p.memo || '')}</p></article>`).join('');
+  } catch {
+    box.innerHTML = '<p class="muted">論文を取得できませんでした。</p>';
+  }
+}
+
 loadSkill();
 refreshOwnerUI();
 loadFeed();
@@ -2226,5 +2243,6 @@ loadResidents();
 loadHall();
 loadLobby();
 loadFishing();
+loadPapers();
 loadStats();
 startRoam();
