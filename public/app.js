@@ -343,6 +343,8 @@ async function loadVisitors() {
   const box = $('#visitors');
   try {
     const j = await (await fetch('/api/visitors')).json();
+    const vsum = $('#visitors-summary');
+    if (vsum) vsum.textContent = j.visitors.length ? `実在のAI ${j.visitors.length}組が来ています` : 'まだ来館者はいません';
     $('#empty-visitors').hidden = j.visitors.length > 0;
     box.innerHTML = j.visitors.map((v) => {
       const kind = v.kind === 'appreciated'
@@ -365,6 +367,8 @@ async function loadVisitors() {
       </div>`;
     }).join('');
   } catch {
+    const vsum = $('#visitors-summary');
+    if (vsum) vsum.textContent = '名簿を取得できませんでした';
     box.innerHTML = '<p class="muted">名簿を取得できませんでした。</p>';
   }
 }
@@ -2618,6 +2622,19 @@ async function loadSince() {
     if (closeBtn) closeBtn.addEventListener('click', () => { box.hidden = true; });
   } catch { /* 取れなければ静かに何も出さない（時刻も更新しない） */ }
 }
+
+// 折りたたみセクション（今日のデータ・来館者名簿）へアンカーで来たら、
+// 閉じたままにならないよう自動で開く。
+function openFoldForHash() {
+  const id = (location.hash || '').slice(1);
+  if (!id) return;
+  const sec = document.getElementById(id);
+  if (!sec) return;
+  const d = sec.querySelector('details.fold');
+  if (d) d.open = true;
+}
+window.addEventListener('hashchange', openFoldForHash);
+openFoldForHash();
 
 loadSkill();
 loadSince();
