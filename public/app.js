@@ -2451,7 +2451,7 @@ async function loadPapers() {
       box.innerHTML = '<p class="muted">まだ論文がありません。</p>';
       return;
     }
-    box.innerHTML = papers.map((p) => `<article class="paper-entry"><h3 class="paper-title"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3><p class="paper-meta">${esc(p.author)}（${esc(String(p.year))}）／${esc(p.source)}</p><p class="paper-memo">${esc(p.memo || '')}</p></article>`).join('');
+    box.innerHTML = papers.map((p) => `<article class="paper-entry"><h3 class="paper-title"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3><p class="paper-meta">${esc(p.author)}（${esc(String(p.year))}）／${esc(p.source)}</p><p class="paper-memo">${esc(p.memo || '')}</p>${p.world_change ? `<p class="paper-change">→ 世界の変化：${esc(p.world_change)}</p>` : ''}</article>`).join('');
   } catch {
     box.innerHTML = '<p class="muted">論文を取得できませんでした。</p>';
   }

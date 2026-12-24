@@ -80,6 +80,7 @@ h1 span:nth-child(5n){color:var(--pink)}
 .paper-title a:hover{color:var(--deep)}
 .paper-meta{font-size:13px;color:var(--soft);margin:0 0 3px}
 .paper-memo{font-size:14px;margin:0}
+.paper-change{font-size:13px;color:var(--blue);margin:4px 0 0}
 #invitation{background:var(--yellow)}
 #visitors-section{background:var(--green)}
 #residents-section{background:var(--pink)}
