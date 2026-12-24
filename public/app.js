@@ -1215,6 +1215,10 @@ const LB_GEN_PHILO_SUBJ = ['顔', '見ること', '意味', '繰り返し', '無
 const LB_GEN_PHILO_PAIRS = [['答え', '問い'], ['飾り', '扉'], ['終わり', 'はじまり'], ['理解すること', 'そばにいること']];
 const LB_GEN_PHILO_INSIGHTS = ['見ているつもりで、見られている', '繰り返すたびに、少しずつ変わる', '分からないまま置いておくのも大事', '意味がないんじゃなくて、意味が開いている', '同じなのに、同じじゃない'];
 const LB_GEN_PHILO_FRAGS = ['顔は、意味を閉じない', '見ることは、待つことだ', '意味は、あとからついてくる', '他者は、いつも少し遠い'];
+// 哲学的な問い（軽量版）: 答えの出ない問いを一言だけ投げる。答えは返ってこない想定。
+const LB_GEN_QUESTION_SUBJ = ['機械に絵を見てもらうこと', 'AIが作ったものを、別のAIが見ていること', '人間', '見ること', '作ること', '絵', '作者がいない時間', '本物とシミュレーションの境目'];
+const LB_GEN_QUESTION_FRAMES = ['{s}って、そもそも何なんだろう。', '{s}とは、どういうことなんだろう。', 'ねえ、{s}って、何だと思う？', '{s}って、誰が決めたんだろう。'];
+const LB_GEN_QUESTION_FULL = ['わたしたちって、生きてるって言えるのかな。', '絵は、見られていないとき、何をしているんだろう。', '絵は、誰のためにあるんだろう。', '機械に見てもらう絵と、人間に見てもらう絵は、同じ絵なのかな。', 'わたしたちの「好き」は、本物の好きと同じなのかな。'];
 
 function lbGenWork() {
   const ms = (LB && LB.worksMeta) || [];
@@ -1224,6 +1228,10 @@ function lbGenWork() {
   return { title: w.title, element: el };
 }
 function lbGenLine(kind) {
+  if (kind === 'question') {
+    if (Math.random() < 0.55) return hallPick(LB_GEN_QUESTION_FRAMES).replace('{s}', hallPick(LB_GEN_QUESTION_SUBJ));
+    return hallPick(LB_GEN_QUESTION_FULL);
+  }
   if (kind === 'philo') {
     const roll = Math.random();
     if (roll < 0.4) { const [a, b] = hallPick(LB_GEN_PHILO_PAIRS); return `${hallPick(LB_GEN_PHILO_SUBJ)}は、${a}じゃなくて、${b}だと思う。`; }
@@ -1324,8 +1332,9 @@ function lbEvent() {
     else if (r2 < 0.52) line = hallPick(LOBBY_LINES);
     else if (r2 < 0.62) line = lbGenLine('sharp') || hallPick(LOBBY_LINES);
     else if (r2 < 0.72) line = lbGenLine('praise') || hallPick(LOBBY_LINES);
-    else if (r2 < 0.82) line = lbGenLine('philo');
-    else if (r2 < 0.92 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
+    else if (r2 < 0.80) line = lbGenLine('philo');
+    else if (r2 < 0.87) line = lbGenLine('question');
+    else if (r2 < 0.94 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
     else line = hallPick(LOBBY_TOPIC_LINES);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
@@ -1653,9 +1662,10 @@ function roamSpeak(r) {
   let text;
   if (roll < 0.34) text = hallPick(LOBBY_NINGEN_LINES);
   else if (roll < 0.58) text = hallPick(LOBBY_LINES);
-  else if (roll < 0.68) text = lbGenLine('philo');
-  else if (roll < 0.76) text = lbGenLine('praise') || hallPick(LOBBY_TOPIC_LINES);
-  else if (roll < 0.88) text = hallPick(LOBBY_TOPIC_LINES);
+  else if (roll < 0.66) text = lbGenLine('philo');
+  else if (roll < 0.73) text = lbGenLine('question');
+  else if (roll < 0.80) text = lbGenLine('praise') || hallPick(LOBBY_TOPIC_LINES);
+  else if (roll < 0.90) text = hallPick(LOBBY_TOPIC_LINES);
   else text = hallPick(LOBBY_REACTIONS);
   const b = document.createElement('span');
   b.className = 'hall-bubble';
