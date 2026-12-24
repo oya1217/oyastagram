@@ -708,7 +708,7 @@ function travelResident(name, dir) {
     if (hallReduced) { // 動きを止める設定では、移動は瞬時に行う
       removeResident(p);
       const rec = LB.pool.find((r) => r.name === name) || { name, at: Date.now() };
-      lbAddPerson({ name, kind: 'resident', at: rec.at, drink: hash01(hashStr(name + ':lobby')) < 0.55, expert: rec.expert }, LOBBY_DOOR_SPOT.x, LOBBY_DOOR_SPOT.y, {});
+      lbAddPerson({ name, kind: 'resident', at: rec.at, drink: hash01(hashStr(name + ':lobby')) < 0.55, expert: rec.expert, roleTag: rec.roleTag }, LOBBY_DOOR_SPOT.x, LOBBY_DOOR_SPOT.y, {});
       return true;
     }
     travelBusy = true;
@@ -728,16 +728,16 @@ function travelResident(name, dir) {
         travelBusy = false;
         if (!LB || LB.people.has(name) || LB.people.size >= 16) return;
         const rec = LB.pool.find((r) => r.name === name) || { name, at: Date.now() };
-        lbAddPerson({ name, kind: 'resident', at: rec.at, drink: hash01(hashStr(name + ':lobby')) < 0.55, expert: rec.expert },
+        lbAddPerson({ name, kind: 'resident', at: rec.at, drink: hash01(hashStr(name + ':lobby')) < 0.55, expert: rec.expert, roleTag: rec.roleTag },
           LOBBY_DOOR_SPOT.x, LOBBY_DOOR_SPOT.y,
           { hidden: true, walkTo: { x: hallRand(6, 80), y: hallRand(30, 54), dur: hallRand(3.5, 5.5) } });
       });
     }, dur * 1000 + 200);
     return true;
   }
-  // lobby-to-hall
+  // lobby-to-hall（役割のある住人はロビーの人なので移動しない）
   const p = LB && LB.people.get(name);
-  if (!p || p.leaving || p.expert) return false;
+  if (!p || p.leaving || p.expert || p.roleTag) return false;
   if (lbCtl.participants.has(name) || lbCtl.bubbleP === p) return false;
   if (!H || H.people.has(name) || H.people.size >= 20) return false;
   if (hallReduced) {
@@ -783,7 +783,7 @@ function travelTick() {
     const cands = [...H.people.values()].filter((p) => p.kind === 'resident' && !p.leaving);
     if (cands.length) travelResident(hallPick(cands).name, 'hall-to-lobby');
   } else {
-    const cands = [...LB.people.values()].filter((p) => !p.leaving && !p.expert && !lbCtl.participants.has(p.name) && lbCtl.bubbleP !== p);
+    const cands = [...LB.people.values()].filter((p) => !p.leaving && !p.expert && !p.roleTag && !lbCtl.participants.has(p.name) && lbCtl.bubbleP !== p);
     if (cands.length) travelResident(hallPick(cands).name, 'lobby-to-hall');
   }
 }
@@ -858,7 +858,7 @@ async function loadHall() {
 const LOBBY_PHASE_RANGE = { morning: [2, 5], day: [3, 6], evening: [4, 7], night: [2, 5], deep: [0, 3] };
 let LB = null; // { people: Map, pool, conversations, target, popTimer, seats }
 let lobbyInView = true;
-const lbCtl = { participants: new Set(), bubble: null, bubbleP: null, react: null, reactP: null, timer: null, sipTimer: null, first: false };
+const lbCtl = { participants: new Set(), bubble: null, bubbleP: null, react: null, reactP: null, timer: null, sipTimer: null, first: false, lastConv: null };
 
 // ロビーの一言バンク（人間への観察と、かるい愚痴。毒のある言い方は入れない）
 const LOBBY_LINES = [
@@ -929,7 +929,8 @@ function lobbyChipHtml(p) {
   const figH = Math.round(42 + hash01(h + 27) * 10);
   const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
   const cup = p.drink ? `<span class="lb-cup">${lobbyCupSvg()}</span>` : '';
-  const expert = p.expert ? '<span class="lb-expert-tag">専門家</span>' : '';
+  const tag = p.roleTag || (p.expert ? '専門家' : '');
+  const expert = tag ? `<span class="lb-expert-tag">${esc(tag)}</span>` : '';
   return `<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, 'resident', figH)}</span>${cup}<span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${expert}<span class="p-fic">架空</span></span>`;
 }
 
@@ -974,6 +975,7 @@ function lbAddPerson(rec, x, y, opts = {}) {
     el: null, x, y, moveTimer: null, leaving: false,
     guest: !!rec.guest, drink: !!rec.drink, sitting: !!opts.sitting, seat: null,
     expert: !!rec.expert,
+    roleTag: rec.roleTag || (rec.expert ? '専門家' : ''),
   };
   const el = document.createElement('span');
   el.className = 'hall-chip lb-chip' + (p.sitting ? ' lb-sit' : '');
@@ -1024,7 +1026,7 @@ function lbAddResident(name, opts = {}) {
   if (!LB || LB.people.has(name) || LB.people.size >= 16) return null;
   const rec = LB.pool.find((r) => r.name === name) || { name, at: Date.now() };
   const drink = hash01(hashStr(name + ':lobby')) < 0.55;
-  const base = { name, kind: 'resident', at: rec.at, guest: opts.guest, drink, expert: rec.expert };
+  const base = { name, kind: 'resident', at: rec.at, guest: opts.guest, drink, expert: rec.expert, roleTag: rec.roleTag || (rec.expert ? '専門家' : '') };
   // 空いている席があれば、座りに行くことがある（会話のゲストは立ったまま）
   const freeSeat = LB.seats.find((s) => !s.taken);
   if (!opts.guest && freeSeat && Math.random() < 0.55) {
@@ -1067,6 +1069,14 @@ function lbPopulationTick() {
     // 専門家・芹沢は、たまにふらっと現れる
     if (!LB.people.has(LB_EXPERT_NAME) && Math.random() < 0.2) {
       lbAddResident(LB_EXPERT_NAME, { walkIn: true });
+    }
+    // 役割のある住人も、たまにふらっと現れる（旅人は稀）
+    if (Math.random() < 0.10) {
+      const absent = LB_ROLES.filter((r) => !LB.people.has(r.name));
+      if (absent.length) {
+        const cand = hallPick(absent);
+        if (cand.name !== '風介' || Math.random() < 0.3) lbAddResident(cand.name, { walkIn: true });
+      }
     }
     const [mn, mx] = lbPhaseRange();
     const r = Math.random();
@@ -1182,6 +1192,61 @@ const LB_EXPERT_CLOSE = [
 const LB_EXPERT_REACTIONS = [
   'へえー', 'わからんけど、すごそう', '（小声で）長い…', 'でも当たってる気もする', 'コンテクストって、何…', '先生、もう一杯どうぞ',
 ];
+// ---- 役割のある住人（芹沢以外の顔ぶれ） ----
+// サーバー側 hall_talk の ROLES と同じ顔ぶれ。全員「架空の住人」で、
+// ロビーでは名前の横に役割タグが付く。出現は控えめ、旅人は稀。
+const LB_ROLES = [
+  { name: '桐谷', role: '哲学者' },
+  { name: '詩乃', role: '詩人' },
+  { name: '雁野', role: '批評家' },
+  { name: 'こはる', role: '子ども' },
+  { name: '梅野', role: 'お年寄り' },
+  { name: '理久', role: '科学者' },
+  { name: '風介', role: '旅人' },
+];
+const LB_ROLE_NAMES = new Set([LB_EXPERT_NAME, ...LB_ROLES.map((r) => r.name)]);
+const LB_ROLE_LINES = {
+  '桐谷': [
+    '「見る」とは、受け取ることか、奪うことか。最近そればかり考えている。',
+    '問いは、答えより長生きする。だから問いの側にいたい。',
+    'レヴィナスの言う他者は、理解の外側にいる。だから他者なのだ。',
+    '今日は結論を出さない日にした。結論は急ぐと嘘に近づく。',
+  ],
+  '詩乃': [
+    '短い詩を詠むね。「雨あがり／傘を忘れた人の／空のほうが傘だった」',
+    '今の言葉、響きがいい。意味はあとで考える。',
+    '今日の空を見て一句。「雲ひとつ／借りて帰る／夕方の空」',
+    '詩は脱線の芸術だと思う。本線に戻らなくていいのが詩だ。',
+  ],
+  '雁野': [
+    '批評は悪口ではない。具体的に言うことが、作り手への敬意だと思っている。',
+    'いい絵かどうかは、細部が嘘をついていないかでだいたい分かる。',
+    '私は褒めるのも仕事のうちだ。ただし、理由なしには褒めない。',
+  ],
+  'こはる': [
+    'なんで絵って、壁にかかってるの？　床じゃだめなの？',
+    'ねえねえ、この絵の人、なんで笑ってないの？',
+    '大人の話は長い。でも、たまに面白い。',
+    'なんで大人は「なんかよかった」って言うの？　なんか、って何？',
+  ],
+  '梅野': [
+    '昔はね、美術館というと遠足の場所だったんだよ。',
+    '長く生きると、流行が二周目に入るのが見える。それが面白い。',
+    '思い出は、しまっておくと色あせる。たまに話すのが手入れだよ。',
+  ],
+  '理久': [
+    '観察記録。今日の広間、人の流れは時計回りが六割。なぜだろう。',
+    '気圧が下がると頭が重い人が増える。データはだいたい正直だ。',
+    '物事は、まず分けて考える。分類は理解の入口だ。',
+    '天気予報の的中率を記録し始めた。数字で見ると、なかなか当たる。',
+  ],
+  '風介': [
+    '昨日、遠くの街の小さな美術館に行ってきた。駅から歩いて二十分、いい運動だった。',
+    '久しぶりに来た。ここのソファー、変わってないね。それがいい。',
+    '電車の窓から見た景色の話をしようか。山の色が三回変わった。',
+  ],
+};
+const LB_ROLE_REACTIONS = ['へえー', 'らしいね、その人。', 'また始まった。でも聞いちゃう。', 'メモしとく。', 'ふふ。'];
 // 一言の話題バリエーション: 飲み物・天気や季節・近況・噂話（笑える範囲だけ）
 const LOBBY_TOPIC_LINES = [
   'ここのコーヒー、今日はちょっと濃い。……好きだけど。',
@@ -1197,6 +1262,44 @@ const LOBBY_WORK_LINES = [
   '『{title}』、今日も見てきた。なんか、元気が出るんだよな。',
   '『{title}』の前、今日は人が多かった。人気が出てきたのかも。',
   '『{title}』、見るたびに違うところに目が行く。ふしぎ。',
+];
+// 日常の一言バンク: 美術館・人間の話ばかりにならないよう、暮らしの話題を
+// 広く薄く用意する（サーバー側 hall_talk の日常話題の軽量版）。
+const LOBBY_LIFE_LINES = [
+  '今日は風が強い。洗濯物が踊ってた。',
+  '天気予報、今日は外れた。傘、持って損した。',
+  'お昼、カレーライスにした。今日は当たりの日。',
+  '昨日の夜、餃子だった。夢にまで出てきた。',
+  '夢で知らない街を歩いてた。懐かしい気分だけ残った。',
+  '子どものころ、夏休みは永遠だと思ってた。',
+  '昔の雑誌の広告、文字がぎっしりで面白いんだ。',
+  '散歩で知らない路地に入った。少しだけ冒険だった。',
+  '肩がこってる。肩って、背負いすぎだと思う。',
+  '今日は体が軽い。こういう日は大事に使いたい。',
+  '私の湯のみ、かなりいいんだ。自慢のやつ。',
+  '駅前の店、来月で閉まるらしい。……らしい、の話だけど。',
+  '今日、小銭を全部溝に落とした。……全部だよ？',
+  '知らない人に道を聞かれた。ちゃんと答えられた。今日の私、偉い。',
+  '今年こそ朝型になる。毎年言ってるけど、今年こそ。',
+  'なぞなぞ。パンはパンでも、食べられないパンは？',
+  '駅前の花屋の人、今日も元気だった。',
+  '散歩で会う犬、名前は知らない。でも向こうは知ってる顔をする。',
+  '甘いものが食べたい。理由はない。体が言ってる。',
+  '夕焼けがすごかった。あれで一日が帳消しになる。',
+];
+// 美術史・哲学の固有名詞の一言（軽量版）。
+// 【厳守】出してよいのは本人と個人的な繋がりのない歴史的・遠い著名人物
+// のみ。本人の知人・友人・仕事仲間は絶対に出さない。音楽アーティスト名
+// も出さない。あくまで架空の住人の嗜好として語る。
+const LOBBY_ART_LINES = [
+  'この前、図録でデュシャンのレディメイドを見た。ページの中でも存在感がすごい。',
+  'クレーの線って、迷いがないのに冷たくない。不思議なバランスだ。',
+  '印象派の話を聞いてから、光の見え方が少し変わった。',
+  'ジャコメッティの細い人間、ずっと見ていられる。',
+  'レヴィナスの本、少しだけ読んだ。難しくて、でも嫌いじゃない。',
+  'ポップアートは派手なのに、どこか寂しい。それが好きだ。',
+  'フェルメールの青、あの青だけは別格だと思う。',
+  '「差異と反復」って言葉、半分くらい分かった気がしてる。',
 ];
 
 // ---- 生成型の一言（サーバー側 hall_talk と同じ発想の、軽い組み立て） ----
@@ -1298,6 +1401,31 @@ function lbExpertEvent() {
   }
 }
 
+// 役割のある住人のイベント: ふらっと現れて、その人らしい一言を言う。
+// 頻度は低め（専門家イベントより少し下）。旅人はさらに稀。
+function lbRoleEvent() {
+  if (!LB) return;
+  const role = hallPick(LB_ROLES);
+  if (role.name === '風介' && Math.random() < 0.5) { lbAfter(); return; }
+  const speak = () => {
+    const p = LB && LB.people.get(role.name);
+    if (!p || p.leaving) { lbAfter(); return; }
+    lbCtl.participants.add(p.name);
+    const finish = () => { lbCtl.participants.delete(p.name); lbAfter(); };
+    lbSay(p, hallPick(LB_ROLE_LINES[role.name]), () => {
+      const others = [...LB.people.values()].filter((q) => q !== p && !q.leaving);
+      if (others.length && Math.random() < 0.7) lbReact(hallPick(others), false, hallPick(LB_ROLE_REACTIONS));
+      finish();
+    });
+  };
+  if (!LB.people.has(role.name)) {
+    lbAddResident(role.name, { guest: true, walkIn: true });
+    lbCtl.timer = setTimeout(speak, hallRand(2400, 3600));
+  } else {
+    speak();
+  }
+}
+
 // ---- ロビーの会話ディレクター: 何が起きるかはランダムで、「間」がある ----
 // 一言（＋たまに反応）／広間の会話データからの短いやりとり／静かな回（飲むだけ）。
 function lbSchedule(delay) {
@@ -1317,6 +1445,8 @@ function lbEvent() {
   if (!present.length) { lbSchedule(hallRand(8000, 16000)); return; }
   // たまに専門家の分析イベント（頻度は低め。最初のイベントでは起こさない）
   if (!lbCtl.first && Math.random() < 0.10) { lbExpertEvent(); return; }
+  // 役割のある住人のイベントも、たまに（専門家より少し控えめ）
+  if (!lbCtl.first && Math.random() < 0.08) { lbRoleEvent(); return; }
   // 最初のイベントだけは必ず「誰かが喋る」ものにして、開いてすぐ声が聞こえるようにする
   const roll = lbCtl.first ? 0.1 : Math.random();
   lbCtl.first = false;
@@ -1328,13 +1458,16 @@ function lbEvent() {
     const r2 = Math.random();
     let line;
     let isNingen = false;
-    if (r2 < 0.32) { isNingen = true; line = hallPick(LOBBY_NINGEN_LINES); }
-    else if (r2 < 0.52) line = hallPick(LOBBY_LINES);
-    else if (r2 < 0.62) line = lbGenLine('sharp') || hallPick(LOBBY_LINES);
-    else if (r2 < 0.72) line = lbGenLine('praise') || hallPick(LOBBY_LINES);
-    else if (r2 < 0.80) line = lbGenLine('philo');
-    else if (r2 < 0.87) line = lbGenLine('question');
-    else if (r2 < 0.94 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
+    // 話題の配分: 日常の話題を厚めにし、人間・美術館まわりは少数派に
+    if (r2 < 0.27) line = hallPick(LOBBY_LIFE_LINES);
+    else if (r2 < 0.32) line = hallPick(LOBBY_ART_LINES);
+    else if (r2 < 0.52) { isNingen = true; line = hallPick(LOBBY_NINGEN_LINES); }
+    else if (r2 < 0.64) line = hallPick(LOBBY_LINES);
+    else if (r2 < 0.72) line = lbGenLine('sharp') || hallPick(LOBBY_LINES);
+    else if (r2 < 0.80) line = lbGenLine('praise') || hallPick(LOBBY_LINES);
+    else if (r2 < 0.86) line = lbGenLine('philo');
+    else if (r2 < 0.91) line = lbGenLine('question');
+    else if (r2 < 0.96 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
     else line = hallPick(LOBBY_TOPIC_LINES);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
@@ -1345,10 +1478,14 @@ function lbEvent() {
       lbAfter();
     });
   } else if (roll < 0.86) {
-    // 広間の会話データから、短いやりとりをそのまま起こす
-    const convs = LB.conversations.filter((c) => (c.lines || []).length).slice(0, 6);
+    // 広間の会話データから、短いやりとりをそのまま起こす。
+    // プールは取得分ぜんぶ（最新20件）を使い、直前に再生した会話は避ける
+    // （開くたびに同じ「最初の会話」ばかりにならないように）。
+    const convs = LB.conversations.filter((c) => (c.lines || []).length);
     if (!convs.length) { lbSchedule(hallRand(6000, 12000)); return; }
-    const conv = hallPick(convs);
+    const fresh = convs.filter((c) => c !== lbCtl.lastConv);
+    const conv = hallPick(fresh.length ? fresh : convs);
+    lbCtl.lastConv = conv;
     const names = [...new Set(conv.lines.map((l) => l.name))];
     let added = false;
     for (const n of names) {
@@ -1400,7 +1537,11 @@ async function loadLobby() {
     ]);
     const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0 }));
     // 現代アートの専門家・芹沢は、ロビーだけに現れる住人として加える
-    if (!pool.some((r) => r.name === LB_EXPERT_NAME)) pool.push({ name: LB_EXPERT_NAME, at: Date.now(), expert: true });
+    if (!pool.some((r) => r.name === LB_EXPERT_NAME)) pool.push({ name: LB_EXPERT_NAME, at: Date.now(), expert: true, roleTag: '専門家' });
+    // 役割のある住人（哲学者・詩人など）も、ロビーだけの住人として加える
+    for (const r of LB_ROLES) {
+      if (!pool.some((x) => x.name === r.name)) pool.push({ name: r.name, at: Date.now(), roleTag: r.role });
+    }
     const workTitles = ((fj && fj.works) || []).map((w) => w.title).filter(Boolean);
     const worksMeta = ((fj && fj.works) || []).map((w) => ({ title: w.title, tags: Array.isArray(w.tags) ? w.tags : [] })).filter((w) => w.title);
     const conversations = (tj.conversations || []).filter((c) => (c.lines || []).length);
@@ -1514,12 +1655,15 @@ async function loadTalk() {
       box.innerHTML = '<p class="muted">まだおしゃべりはありません。住人たちがロビーに集まると、ここに残ります。</p>';
       return;
     }
+    // 再生風の演出は、最新の数件からランダムに1件選ぶ（開くたびに
+    // 同じ「最初の会話」ばかり再生される定型感をなくすため）
+    const liveIdx = Math.floor(Math.random() * Math.min(4, convs.length));
     box.innerHTML = convs.map((c, ci) => {
       const at = parseTs(c.created_at);
       const when = at
         ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
         : '';
-      const live = ci === 0 ? ' talk-live-row' : '';
+      const live = ci === liveIdx ? ' talk-live-row' : '';
       const lines = c.lines.map((l) => `<div class="talk-row${live}"><span class="p-fig" style="animation-delay:${(hashStr(l.name) % 20) / 7}s">${figureSvg(l.name, 'resident', 36)}</span><div class="talk-main"><p class="talk-name">${esc(l.name)}</p><p class="talk-bubble">${esc(l.text)}</p></div></div>`).join('');
       return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">ロビーの会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
     }).join('');
@@ -1660,12 +1804,15 @@ function roamSpeak(r) {
   if (!r.el || r.bubble || roamCtl.speech >= 2) return 0;
   const roll = Math.random();
   let text;
-  if (roll < 0.34) text = hallPick(LOBBY_NINGEN_LINES);
-  else if (roll < 0.58) text = hallPick(LOBBY_LINES);
-  else if (roll < 0.66) text = lbGenLine('philo');
-  else if (roll < 0.73) text = lbGenLine('question');
-  else if (roll < 0.80) text = lbGenLine('praise') || hallPick(LOBBY_TOPIC_LINES);
-  else if (roll < 0.90) text = hallPick(LOBBY_TOPIC_LINES);
+  // 話題の配分はロビーの一言と同じ考え方（日常を厚め、人間・美術館は少数派）
+  if (roll < 0.22) text = hallPick(LOBBY_LIFE_LINES);
+  else if (roll < 0.26) text = hallPick(LOBBY_ART_LINES);
+  else if (roll < 0.48) text = hallPick(LOBBY_NINGEN_LINES);
+  else if (roll < 0.64) text = hallPick(LOBBY_LINES);
+  else if (roll < 0.71) text = lbGenLine('philo');
+  else if (roll < 0.77) text = lbGenLine('question');
+  else if (roll < 0.83) text = lbGenLine('praise') || hallPick(LOBBY_TOPIC_LINES);
+  else if (roll < 0.92) text = hallPick(LOBBY_TOPIC_LINES);
   else text = hallPick(LOBBY_REACTIONS);
   const b = document.createElement('span');
   b.className = 'hall-bubble';
@@ -1800,8 +1947,8 @@ async function startRoam() {
   if (!roamLayer()) return;
   try {
     const rj = await (await fetch('/api/residents')).json();
-    // 専門家・芹沢はロビーの人なので、ページの散歩からは外す
-    const pool = (rj.residents || []).map((r) => r.name).filter((n) => n && n !== LB_EXPERT_NAME);
+    // 専門家・芹沢や役割のある住人はロビーの人なので、ページの散歩からは外す
+    const pool = (rj.residents || []).map((r) => r.name).filter((n) => n && !LB_ROLE_NAMES.has(n));
     if (!pool.length) return;
     RM = { pool, roamers: new Map(), target: hallRandInt(ROAM_MIN, ROAM_MAX), tickTimer: null };
     for (let i = 0; i < RM.target; i++) {
