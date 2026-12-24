@@ -219,7 +219,13 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .flow-talk{background:#fdf3d0;border:2px solid var(--ink);border-radius:var(--wonky);padding:7px 10px;margin:9px 0}
 .flow-talk-head{margin:0 0 4px;display:flex;align-items:center;gap:6px}
 .flow-talk-label{font-size:.78rem;font-weight:900;background:var(--ink);color:var(--white);border-radius:3px;padding:1px 6px}
-.flow-talk-line{margin:2px 0;font-size:.9rem;line-height:1.55}
+.talk-row{display:flex;gap:8px;align-items:flex-end;padding:5px 0;transition:opacity .35s ease,transform .35s ease}
+.talk-main{flex:1;min-width:0}
+.talk-name{margin:0 0 2px;font-size:.78rem;font-weight:900;color:var(--deep)}
+.talk-bubble{position:relative;display:inline-block;margin:0;background:var(--white);border:2px solid var(--ink);border-radius:12px 10px 12px 4px;padding:5px 10px;font-size:.9rem;line-height:1.55}
+.talk-bubble:before{content:"";position:absolute;left:-6px;bottom:9px;width:9px;height:9px;transform:rotate(45deg);background:inherit;border-left:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.talk-row.talk-pending{opacity:0;transform:translateY(5px)}
+@media(prefers-reduced-motion:reduce){.talk-row{transition:none}}
 
 /* ---- 住人のおしゃべり: 広間のベンチの隅、会話ログの置き場 ---- */
 #talk-section{grid-column:1/-1;background:#d9f2fb}

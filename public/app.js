@@ -475,9 +475,30 @@ async function loadFlow() {
 }
 
 // ---- 住人のおしゃべり: 広間の会話のログ置き場（吹き出しで流れた会話を読み返せる） ----
+// 各セリフは、話している住人の小さな人型＋名前＋吹き出しで、チャットのように並べる。
+// 最新の会話だけ、セリフが1つずつ順番に現れる再生風の演出にする（古い会話は静止表示）。
+// prefers-reduced-motion では演出を止め、全セリフを最初から表示する。
+let talkRevealTimer = null;
+function playLatestTalk(box) {
+  if (talkRevealTimer) { clearInterval(talkRevealTimer); talkRevealTimer = null; }
+  const rows = [...box.querySelectorAll('.talk-live-row')];
+  if (rows.length < 2) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  rows.forEach((r) => r.classList.add('talk-pending'));
+  let i = 0;
+  const reveal = () => {
+    const r = rows[i++];
+    if (r) { r.classList.remove('talk-pending'); }
+    if (i >= rows.length && talkRevealTimer) { clearInterval(talkRevealTimer); talkRevealTimer = null; }
+  };
+  reveal();
+  if (i < rows.length) talkRevealTimer = setInterval(reveal, 1100);
+}
+
 async function loadTalk() {
   const box = $('#talk-log');
   if (!box) return;
+  if (talkRevealTimer) { clearInterval(talkRevealTimer); talkRevealTimer = null; }
   try {
     const tj = await (await fetch('/api/hall-talk')).json();
     const convs = (tj.conversations || []).filter((c) => (c.lines || []).length);
@@ -485,14 +506,16 @@ async function loadTalk() {
       box.innerHTML = '<p class="muted">まだおしゃべりはありません。住人たちが広間に集まると、ここに残ります。</p>';
       return;
     }
-    box.innerHTML = convs.map((c) => {
+    box.innerHTML = convs.map((c, ci) => {
       const at = parseTs(c.created_at);
       const when = at
         ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
         : '';
-      const lines = c.lines.map((l) => `<p class="flow-talk-line"><b>${esc(l.name)}</b> ${esc(l.text)}</p>`).join('');
+      const live = ci === 0 ? ' talk-live-row' : '';
+      const lines = c.lines.map((l) => `<div class="talk-row${live}"><span class="p-fig" style="animation-delay:${(hashStr(l.name) % 20) / 7}s">${figureSvg(l.name, 'resident', 36)}</span><div class="talk-main"><p class="talk-name">${esc(l.name)}</p><p class="talk-bubble">${esc(l.text)}</p></div></div>`).join('');
       return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">広間の会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
     }).join('');
+    playLatestTalk(box);
   } catch {
     box.innerHTML = '<p class="muted">おしゃべりを読み込めませんでした。</p>';
   }
