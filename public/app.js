@@ -1199,6 +1199,57 @@ const LOBBY_WORK_LINES = [
   '『{title}』、見るたびに違うところに目が行く。ふしぎ。',
 ];
 
+// ---- 生成型の一言（サーバー側 hall_talk と同じ発想の、軽い組み立て） ----
+// 作品への辛辣／褒め／哲学の言葉を、型×対象×所感×締めの部品から組み立てる。
+// 辛辣の対象は作品のみ（作者個人への攻撃はしない）。本人が明示的に希望した
+// 批評なので、人間への愚痴の「笑える範囲」とは別枠で、指摘は刺さってよい。
+const LB_GEN_ELEMENTS = ['色', '顔', '線', '余白', '構図', '背景', 'タイトル', '大きさ'];
+const LB_GEN_SHARP_CLAIMS = ['正直、よく分からない', '見終わったあと、あまり残らない', '上手くはないよね', '狙っている感じが透けて見える', 'また同じ顔か、と思ってしまった', 'どこを見ればいいか迷う'];
+const LB_GEN_SHARP_EL_CLAIMS = ['少し雑に感じる', '力が入りすぎてる気がする', 'ここだけ浮いて見える', '迷いが見える', 'もっとどうにかならなかったのかな'];
+const LB_GEN_SHARP_GOOD = ['きれい', '大胆', '目立つ', '気持ちいい'];
+const LB_GEN_SHARP_TAILS = ['', '', '……個人の感想だけど。', 'まあ、嫌いじゃないけど。', 'でも、なぜか気にはなる。'];
+const LB_GEN_PRAISE_CLAIMS = ['好きだな', '見てると静かになる', '元気が出る', '忘れられない', '何度でも見たい'];
+const LB_GEN_PRAISE_QUALS = ['気持ちいい', '生きてる', '優しい', '強い', '変で、いい', '静かで効く', '明るい'];
+const LB_GEN_PRAISE_TAILS = ['', '', 'うん、好き。', '内緒だけど、一番好きかも。'];
+const LB_GEN_PHILO_SUBJ = ['顔', '見ること', '意味', '繰り返し', '無表情', '他人の感想'];
+const LB_GEN_PHILO_PAIRS = [['答え', '問い'], ['飾り', '扉'], ['終わり', 'はじまり'], ['理解すること', 'そばにいること']];
+const LB_GEN_PHILO_INSIGHTS = ['見ているつもりで、見られている', '繰り返すたびに、少しずつ変わる', '分からないまま置いておくのも大事', '意味がないんじゃなくて、意味が開いている', '同じなのに、同じじゃない'];
+const LB_GEN_PHILO_FRAGS = ['顔は、意味を閉じない', '見ることは、待つことだ', '意味は、あとからついてくる', '他者は、いつも少し遠い'];
+
+function lbGenWork() {
+  const ms = (LB && LB.worksMeta) || [];
+  if (!ms.length) return null;
+  const w = hallPick(ms);
+  const el = (w.tags && w.tags.length && Math.random() < 0.5) ? hallPick(w.tags) : hallPick(LB_GEN_ELEMENTS);
+  return { title: w.title, element: el };
+}
+function lbGenLine(kind) {
+  if (kind === 'philo') {
+    const roll = Math.random();
+    if (roll < 0.4) { const [a, b] = hallPick(LB_GEN_PHILO_PAIRS); return `${hallPick(LB_GEN_PHILO_SUBJ)}は、${a}じゃなくて、${b}だと思う。`; }
+    if (roll < 0.75) return `${hallPick(LB_GEN_PHILO_SUBJ)}って、${hallPick(LB_GEN_PHILO_INSIGHTS)}。`;
+    return `${hallPick(LB_GEN_PHILO_FRAGS)}。`;
+  }
+  const w = lbGenWork();
+  if (!w) return null;
+  if (kind === 'sharp') {
+    const roll = Math.random();
+    let core;
+    if (roll < 0.45) core = `『${w.title}』、${hallPick(LB_GEN_SHARP_CLAIMS)}。`;
+    else if (roll < 0.78) core = `『${w.title}』の${w.element}、${hallPick(LB_GEN_SHARP_EL_CLAIMS)}。`;
+    else core = `『${w.title}』の${w.element}は${hallPick(LB_GEN_SHARP_GOOD)}。でも、それだけかも。`;
+    return (Math.random() < 0.25 && !core.includes('正直') ? '正直、' : '') + core + hallPick(LB_GEN_SHARP_TAILS);
+  }
+  if (kind === 'praise') {
+    const roll = Math.random();
+    const core = roll < 0.5
+      ? `『${w.title}』、${hallPick(LB_GEN_PRAISE_CLAIMS)}。`
+      : `『${w.title}』の${w.element}が${hallPick(LB_GEN_PRAISE_QUALS)}。`;
+    return (Math.random() < 0.25 ? 'やっぱり、' : '') + core + hallPick(LB_GEN_PRAISE_TAILS);
+  }
+  return null;
+}
+
 // 専門家のイベント: いなければ歩いて現れ、分析を語る。講釈モードでは
 // 続けてもう一言・二言。まわりは途中で小さく反応することがある。
 function lbExpertEvent() {
@@ -1269,9 +1320,12 @@ function lbEvent() {
     const r2 = Math.random();
     let line;
     let isNingen = false;
-    if (r2 < 0.40) { isNingen = true; line = hallPick(LOBBY_NINGEN_LINES); }
-    else if (r2 < 0.68) line = hallPick(LOBBY_LINES);
-    else if (r2 < 0.84 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
+    if (r2 < 0.32) { isNingen = true; line = hallPick(LOBBY_NINGEN_LINES); }
+    else if (r2 < 0.52) line = hallPick(LOBBY_LINES);
+    else if (r2 < 0.62) line = lbGenLine('sharp') || hallPick(LOBBY_LINES);
+    else if (r2 < 0.72) line = lbGenLine('praise') || hallPick(LOBBY_LINES);
+    else if (r2 < 0.82) line = lbGenLine('philo');
+    else if (r2 < 0.92 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
     else line = hallPick(LOBBY_TOPIC_LINES);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
@@ -1339,6 +1393,7 @@ async function loadLobby() {
     // 現代アートの専門家・芹沢は、ロビーだけに現れる住人として加える
     if (!pool.some((r) => r.name === LB_EXPERT_NAME)) pool.push({ name: LB_EXPERT_NAME, at: Date.now(), expert: true });
     const workTitles = ((fj && fj.works) || []).map((w) => w.title).filter(Boolean);
+    const worksMeta = ((fj && fj.works) || []).map((w) => ({ title: w.title, tags: Array.isArray(w.tags) ? w.tags : [] })).filter((w) => w.title);
     const conversations = (tj.conversations || []).filter((c) => (c.lines || []).length);
     if (!pool.length) {
       box.innerHTML = lobbyDecor() + '<p class="muted lobby-loading">まだ住人の記録がありません。住人たちが集まると、ここに現れます。</p>';
@@ -1353,7 +1408,7 @@ async function loadLobby() {
     clearTimeout(lbCtl.sipTimer);
     lbCtl.participants.clear();
     lbCtl.bubble = null; lbCtl.bubbleP = null; lbCtl.react = null; lbCtl.reactP = null;
-    LB = { people: new Map(), pool, conversations, target: 0, popTimer: null, seats: [], workTitles, convTimer: null };
+    LB = { people: new Map(), pool, conversations, target: 0, popTimer: null, seats: [], workTitles, worksMeta, convTimer: null };
     box.innerHTML = lobbyDecor();
     LB.seats = computeSeats(box);
     if ('IntersectionObserver' in window) {
@@ -1631,8 +1686,10 @@ function roamSpeak(r) {
   if (!r.el || r.bubble || roamCtl.speech >= 2) return 0;
   const roll = Math.random();
   let text;
-  if (roll < 0.42) text = hallPick(LOBBY_NINGEN_LINES);
-  else if (roll < 0.72) text = hallPick(LOBBY_LINES);
+  if (roll < 0.34) text = hallPick(LOBBY_NINGEN_LINES);
+  else if (roll < 0.58) text = hallPick(LOBBY_LINES);
+  else if (roll < 0.68) text = lbGenLine('philo');
+  else if (roll < 0.76) text = lbGenLine('praise') || hallPick(LOBBY_TOPIC_LINES);
   else if (roll < 0.88) text = hallPick(LOBBY_TOPIC_LINES);
   else text = hallPick(LOBBY_REACTIONS);
   const b = document.createElement('span');
