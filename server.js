@@ -143,6 +143,25 @@ function papersData() {
   }
 }
 
+// アクション・ウォーキングの歩行記録（data/walking.json）。papers と同じく
+// ファイル編集＋pushのみで更新し、DBは使わない。記録は {date, steps, palette}。
+// 期間は 2026-12-25〜2027-12-24 の1年。範囲外・不正な記録は読み捨てる。
+const WALKING_START = '2026-12-25';
+const WALKING_END = '2027-12-24';
+function walkingData() {
+  try {
+    const raw = fs.readFileSync(path.join(__dirname, 'data', 'walking.json'), 'utf8');
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return [];
+    return arr
+      .filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date || '') && d.date >= WALKING_START && d.date <= WALKING_END && Number.isFinite(d.steps) && d.steps >= 0)
+      .map((d) => ({ date: d.date, steps: Math.floor(d.steps), palette: typeof d.palette === 'string' ? d.palette : 'winter' }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  } catch {
+    return [];
+  }
+}
+
 // 館内のデータ集計（作品数・AIの鑑賞数・住人の反応、直近7日の日別グラフ用）。
 async function statsData() {
   const works = await store.listWorks();
@@ -200,6 +219,7 @@ async function llmsTxt(req) {
 - [資料室（JSON）](${base}/api/papers): 館内に置いてある論文リンクの棚
 - [今日のことば（JSON）](${base}/api/word): 日替わりで1語（四字熟語・熟語・季語・カタカナ語）と、やさしい意味
 - [今日の格言（JSON）](${base}/api/quote): 日替わりで1本、オオヤヨシツグの格言
+- [アクション・ウォーキング（JSON）](${base}/api/walking): 作者が実際に歩いた日次歩数（2026-12-25から1年かけて絵が完成する）
 
 ## 作品
 ${list || '（まだ作品はありません）'}
@@ -320,6 +340,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }    
     if (req.method === 'GET' && p === '/api/stats') { return sendJson(res, 200, await statsData()); }
     if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
+    // アクション・ウォーキング（data/walking.json）。作者の実際の日次歩数。
+    if (req.method === 'GET' && p === '/api/walking') { return sendJson(res, 200, { days: walkingData() }); }
     // 東京の実際の天気（Open-Meteo、サーバー側で約60分キャッシュ）。
     // 取得できなければ weather: null（画面では静かに隠れる）。
     if (req.method === 'GET' && p === '/api/weather') {

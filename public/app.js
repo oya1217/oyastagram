@@ -2457,6 +2457,87 @@ async function loadPapers() {
   }
 }
 
+// アクション・ウォーキング（/api/walking）。作者の実際の日次歩数から、
+// ポロック風のドリッピングを描く。乱数は日付シードで決定的にし、記録が
+// 同じなら毎日同じ絵になる（累積して育つ絵）。1日あたりのマーク数は
+// 歩数÷50（上限240）。色は記録に持つ季節パレットから選ぶ。
+const WALK_PALETTES = {
+  spring: ['#e77fa2', '#8bc34a', '#f6c453', '#4f9da6', '#26221f'],
+  summer: ['#1d6fb8', '#f2b705', '#e4572e', '#17a398', '#26221f'],
+  autumn: ['#b5541d', '#d9a441', '#7a4a21', '#8c2f1b', '#26221f'],
+  winter: ['#33526b', '#7fa6b8', '#c0392b', '#e8e3d5', '#26221f'],
+};
+function walkSeed(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function walkRand(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function walkingSvg(days) {
+  const W = 800, H = 500;
+  let s = `<svg class="walking-canvas" viewBox="0 0 ${W} ${H}" role="img" aria-label="歩数で描かれる絵"><rect x="0" y="0" width="${W}" height="${H}" fill="#f8f2df"/>`;
+  for (const d of days) {
+    const rnd = walkRand(walkSeed('walking-' + d.date));
+    const pal = WALK_PALETTES[d.palette] || WALK_PALETTES.winter;
+    const marks = Math.max(0, Math.min(240, Math.round(d.steps / 50)));
+    for (let i = 0; i < marks; i++) {
+      const x = rnd() * W, y = rnd() * H;
+      const color = pal[Math.floor(rnd() * pal.length)];
+      const kind = rnd();
+      if (kind < 0.14) {
+        // ドリップ（細長い流れ）
+        const len = 20 + rnd() * 90;
+        const bend = (rnd() - 0.5) * 30;
+        const y2 = Math.min(H, y + len);
+        const wdt = 1 + rnd() * 2.2;
+        s += `<path d="M ${x.toFixed(1)} ${y.toFixed(1)} Q ${(x + bend).toFixed(1)} ${(y + len / 2).toFixed(1)} ${x.toFixed(1)} ${y2.toFixed(1)}" stroke="${color}" stroke-width="${wdt.toFixed(1)}" fill="none" stroke-linecap="round" opacity="0.85"/>`;
+      } else if (kind < 0.30) {
+        // 飛沫の集まり
+        const n = 3 + Math.floor(rnd() * 5);
+        for (let k = 0; k < n; k++) {
+          const cx = x + (rnd() - 0.5) * 26, cy = y + (rnd() - 0.5) * 26;
+          const r = 0.7 + rnd() * 1.8;
+          s += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r.toFixed(1)}" fill="${color}" opacity="0.8"/>`;
+        }
+      } else {
+        // スプラッタ（楕円）
+        const rx = 1 + rnd() * 4.5, ry = rx * (0.5 + rnd() * 0.8);
+        const rot = Math.floor(rnd() * 180);
+        s += `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${color}" opacity="0.85" transform="rotate(${rot} ${x.toFixed(1)} ${y.toFixed(1)})"/>`;
+      }
+    }
+  }
+  return s + '</svg>';
+}
+async function loadWalking() {
+  const box = $('#walking');
+  if (!box) return;
+  try {
+    const j = await (await fetch('/api/walking')).json();
+    const days = (j && j.days) || [];
+    const total = days.reduce((a, d) => a + d.steps, 0);
+    let info;
+    if (!days.length) {
+      info = '<p class="walking-info">これまで 0歩（0日分）</p><p class="muted">キャンバスはまだ白いまま。歩くたびに、少しずつ描かれていきます。</p>';
+    } else {
+      const last = days[days.length - 1];
+      const parts = last.date.split('-');
+      info = `<p class="walking-info">これまで ${total.toLocaleString('en-US')}歩（${days.length}日分）　最近の記録：${Number(parts[1])}/${Number(parts[2])}：${last.steps.toLocaleString('en-US')}歩</p>`;
+    }
+    box.innerHTML = walkingSvg(days) + info;
+  } catch {
+    box.innerHTML = '<p class="muted">歩数の記録を取得できませんでした。</p>';
+  }
+}
+
 // 東京の実際の天気（/api/weather）。メーターの下に小さく表示し、
 // 住人の天気の一言の連動（realWeather）にも使う。取れなければ表示しない。
 async function loadWeather() {
@@ -2512,6 +2593,7 @@ loadFishing();
 loadWord();
 loadQuote();
 loadPapers();
+loadWalking();
 loadStats();
 startRoam();
 

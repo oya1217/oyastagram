@@ -71,6 +71,10 @@ h1 span:nth-child(5n){color:var(--pink)}
 .word-meaning{font-size:15px;margin:0 0 4px}
 .word-example{font-size:14px;color:var(--soft);margin:0}
 .quote-card{background:var(--white)}
+.walking-card{background:var(--paper)}
+.walking-sub{font-size:16px;font-weight:700;margin:0 0 4px}
+.walking-canvas{display:block;width:100%;height:auto;border:var(--outline);border-radius:4px 9px 6px 12px;background:#f8f2df}
+.walking-info{font-size:14px;margin:10px 0 0;font-variant-numeric:tabular-nums}
 .quote-text{font-size:clamp(20px,3vw,26px);font-weight:700;line-height:1.6;margin:2px 0 8px}
 .quote-by{font-size:14px;color:var(--soft);margin:0;text-align:right}
 .paper-entry{border-top:2px dashed var(--soft);padding:13px 2px 11px}
