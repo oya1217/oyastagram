@@ -558,7 +558,7 @@ function populationTick() {
 const BUBBLE_MARGIN = 6;
 function fitBubble(b) {
   if (!b || !b.isConnected) return;
-  const stage = b.closest('.hall, .lobby');
+  const stage = b.closest('.hall, .lobby, .pond');
   if (!stage) { fitBubblePage(b); return; } // ページを歩く住人の吹き出しは画面基準で補正する
   // 横幅は舞台の幅に合わせて決める（小さな反応・音の吹き出しは元の上限のまま）
   if (!b.classList.contains('lb-react') && !b.classList.contains('lb-mini')) {
@@ -636,7 +636,7 @@ function fitBubblePage(b) {
   }
 }
 setInterval(() => {
-  document.querySelectorAll('.hall .hall-bubble, .lobby .hall-bubble, .roamer .hall-bubble').forEach(fitBubble);
+  document.querySelectorAll('.hall .hall-bubble, .lobby .hall-bubble, .pond .hall-bubble, .roamer .hall-bubble').forEach(fitBubble);
 }, 300);
 
 // ---- 広間とロビーを繋ぐ道: 住人が部屋のあいだを歩いて移動する ----
@@ -1171,8 +1171,8 @@ function lbSipTick() {
 // ---- 現代アートの専門家・芹沢（ロビーだけに現れる住人） ----
 // 展示中の実際の作品について、専門用語を使った短い分析を語る。たまに
 // 「講釈」モードで2〜3言続けて語り、まわりが小さく反応する。頻度は低め。
-// サーバー側の会話生成にも同じ人物がいて、そちらの発言は保存されて
-// 「住人のおしゃべり」欄に残る（こちらはその場の演出）。
+// サーバー側の会話生成にも同じ人物がいて、そちらの発言は保存される
+// （こちらはその場の演出）。
 const LB_EXPERT_NAME = '芹沢';
 const LB_EXPERT_LINES = [
   '『{title}』は、メディウムの物質性をあえて前景化している。コンセプチュアルでありながら、身体性が強いのが面白い。',
@@ -1623,7 +1623,7 @@ window.addEventListener('resize', () => {
   }
 });
 
-// ---- 住人のおしゃべり: ロビーの会話のログ置き場（吹き出しで流れた会話を読み返せる） ----
+// ---- 会話ログの再生風演出（釣り場のラリーログで使う） ----
 // 各セリフは、話している住人の小さな人型＋名前＋吹き出しで、チャットのように並べる。
 // 最新の会話だけ、セリフが1つずつ順番に現れる再生風の演出にする（古い会話は静止表示）。
 // prefers-reduced-motion では演出を止め、全セリフを最初から表示する。
@@ -1644,32 +1644,277 @@ function playLatestTalk(box) {
   if (i < rows.length) talkRevealTimer = setInterval(reveal, 1700);
 }
 
-async function loadTalk() {
-  const box = $('#talk-log');
+// ---- 釣り場: 池の両岸で、釣りをしながら哲学会話のラリーをする場所 ----
+// 広間（静かに見る）・ロビー（おしゃべり）に並ぶ第三の場所で、旧「住人の
+// おしゃべり」欄の位置にある。サーバー側で生成・保存されたラリー
+// （/api/fishing-talk）が池のほとりでゆっくり再生され、最近のラリーは
+// 下のログで読み返せる。人は静かに出入りし、ときどき一人で釣っている。
+// 波紋と魚の跳ねは小さな出来事。ロビーのライブ会話には影響しない。
+const POND_PHASE_RANGE = { morning: [1, 3], day: [2, 4], evening: [2, 3], night: [1, 2], deep: [0, 1] };
+const POND_SPOTS = [
+  { x: 3, y: 10, side: 'left', taken: null }, { x: 6, y: 48, side: 'left', taken: null },
+  { x: 89, y: 8, side: 'right', taken: null }, { x: 86, y: 46, side: 'right', taken: null },
+];
+let FS = null; // 釣り場の状態 { people: Map, pool, rallies, target, ... }
+const fsCtl = { bubble: null, bubbleP: null, timer: null, playing: false, participants: new Set(), lastRally: null };
+const FS_ROLE_TAGS = { '芹沢': '専門家', '桐谷': '哲学者' };
+
+function pondPhaseRange() {
+  return POND_PHASE_RANGE[document.documentElement.dataset.phase] || POND_PHASE_RANGE.day;
+}
+
+function pondDecor() {
+  return `<svg class="pond-scene" viewBox="0 0 600 250" preserveAspectRatio="none" aria-hidden="true">
+    <rect x="0" y="0" width="600" height="250" class="pond-grass"/>
+    <ellipse cx="300" cy="178" rx="276" ry="78" class="pond-sand"/>
+    <ellipse cx="300" cy="170" rx="230" ry="67" class="pond-water"/>
+    <ellipse cx="248" cy="152" rx="118" ry="25" class="pond-shine"/>
+    <ellipse cx="168" cy="184" rx="17" ry="6" class="pond-lily"/>
+    <ellipse cx="440" cy="198" rx="21" ry="7" class="pond-lily"/>
+    <ellipse cx="468" cy="160" rx="12" ry="4.5" class="pond-lily"/>
+    <path class="pond-reed" d="M28 198 q3 -34 -4 -52 M41 200 q6 -28 14 -40 M568 202 q-3 -34 4 -52 M554 204 q-6 -28 -14 -40"/>
+  </svg>
+  <span class="pond-fish" aria-hidden="true"><svg viewBox="0 0 30 16"><path d="M2 8 Q10 1 19 8 Q10 15 2 8 Z M19 8 L28 3 L27 13 Z" fill="#ff9423" stroke="#161b20" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`;
+}
+
+// 釣り竿: 岸の向きに合わせて池のほうへ伸ばし、糸の先に浮きを付ける
+function fsRodSvg(name) {
+  const h = hashStr(name + ':rod');
+  const delay = (-hash01(h + 31) * 3).toFixed(1);
+  return `<svg class="fs-rod" viewBox="0 0 96 76" aria-hidden="true"><path d="M8 10 Q46 0 70 26" fill="none" stroke="#8a6b3f" stroke-width="3" stroke-linecap="round"/><path d="M70 26 L70 58" stroke="#42464c" stroke-width="1.4"/><circle class="fs-bobber" cx="70" cy="61" r="4" fill="#ef322f" stroke="#161b20" stroke-width="1.6" style="animation-delay:${delay}s"/></svg>`;
+}
+
+function fsChipHtml(p) {
+  const h = hashStr(p.name + ':resident');
+  const figH = Math.round(42 + hash01(h + 27) * 10);
+  const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
+  const tag = FS_ROLE_TAGS[p.name] || '';
+  const tagHtml = tag ? `<span class="lb-expert-tag">${esc(tag)}</span>` : '';
+  return `${fsRodSvg(p.name)}<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, 'resident', figH)}</span><span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${tagHtml}<span class="p-fic">架空</span></span>`;
+}
+
+function fsAddFisher(name) {
+  const box = $('#pond');
+  if (!box || !FS || FS.people.has(name)) return null;
+  const spot = POND_SPOTS.find((s) => !s.taken);
+  if (!spot) return null;
+  spot.taken = name;
+  const p = { name, side: spot.side, spot, el: null, leaving: false };
+  const el = document.createElement('span');
+  el.className = 'hall-chip fs-fisher fs-' + spot.side;
+  el.style.left = spot.x + '%';
+  el.style.top = spot.y + '%';
+  el.style.zIndex = String(2 + Math.round(spot.y / 5));
+  el.style.opacity = '0';
+  el.innerHTML = fsChipHtml(p);
+  box.appendChild(el);
+  p.el = el;
+  FS.people.set(name, p);
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (p.el) p.el.style.opacity = '1'; }));
+  return p;
+}
+
+function fsRemoveFisher(p) {
+  if (!p || p.leaving) return;
+  p.leaving = true;
+  if (fsCtl.bubbleP === p) fsClearBubble();
+  if (p.spot) p.spot.taken = null;
+  if (FS) FS.people.delete(p.name);
+  if (!p.el) return;
+  p.el.style.opacity = '0';
+  setTimeout(() => { if (p.el) p.el.remove(); }, 1150);
+}
+
+function fsShowBubble(p, name, text) {
+  fsClearBubble();
+  if (!p || !p.el) return;
+  const b = document.createElement('span');
+  b.className = 'hall-bubble' + (p.el.offsetTop < 96 ? ' hb-below' : '');
+  b.innerHTML = `<span class="hb-name">${esc(name)}</span>${esc(text)}`;
+  p.el.appendChild(b);
+  fitBubble(b);
+  p.el.style.zIndex = '40';
+  fsCtl.bubble = b;
+  fsCtl.bubbleP = p;
+}
+function fsClearBubble() {
+  if (fsCtl.bubble) { fsCtl.bubble.remove(); fsCtl.bubble = null; }
+  if (fsCtl.bubbleP && fsCtl.bubbleP.el) {
+    fsCtl.bubbleP.el.style.zIndex = String(2 + Math.round(fsCtl.bubbleP.spot.y / 5));
+  }
+  fsCtl.bubbleP = null;
+}
+
+// ラリーの再生: ロビーと同じ読み時間で、間だけ少しゆっくり取る
+function fsPlayRally(rally) {
+  if (!FS || !rally || fsCtl.playing) return;
+  const names = [...new Set((rally.lines || []).map((l) => l.name))];
+  for (const n of names) fsAddFisher(n);
+  fsCtl.playing = true;
+  fsCtl.lastRally = rally;
+  names.forEach((n) => fsCtl.participants.add(n));
+  fsCtl.timer = setTimeout(() => fsPlayLine(rally, 0), hallRand(600, 1200));
+}
+function fsPlayLine(rally, idx) {
+  if (!FS) return;
+  if (idx >= rally.lines.length) {
+    fsClearBubble();
+    fsCtl.playing = false;
+    const parts = [...fsCtl.participants];
+    setTimeout(() => parts.forEach((n) => fsCtl.participants.delete(n)), 4000);
+    fsCtl.timer = setTimeout(fsNextRally, hallRand(22000, 42000));
+    return;
+  }
+  const line = rally.lines[idx];
+  const p = FS.people.get(line.name);
+  if (!p || p.leaving) { fsCtl.timer = setTimeout(() => fsPlayLine(rally, idx + 1), 300); return; }
+  fsShowBubble(p, line.name, line.text);
+  const dur = Math.min(11000, Math.max(4000, 2600 + String(line.text).length * 88));
+  fsCtl.timer = setTimeout(() => {
+    fsClearBubble();
+    fsCtl.timer = setTimeout(() => fsPlayLine(rally, idx + 1), hallRand(500, 1100));
+  }, dur);
+}
+function fsNextRally() {
+  if (!FS || fsCtl.playing) return;
+  if (document.hidden || !FS.inView) { fsCtl.timer = setTimeout(fsNextRally, 15000); return; }
+  const pool = FS.rallies.filter((r) => r !== fsCtl.lastRally);
+  const rally = hallPick(pool.length ? pool : FS.rallies);
+  if (rally) fsPlayRally(rally);
+  else fsCtl.timer = setTimeout(fsNextRally, 20000);
+}
+
+// 人の出入りはゆっくり。ラリーの話者は帰らない
+function fsPopTick() {
+  if (!FS) return;
+  FS.popTimer = setTimeout(fsPopTick, hallRand(14000, 24000));
+  if (document.hidden) return;
+  const [mn, mx] = pondPhaseRange();
+  if (Math.random() < 0.3) FS.target = Math.max(mn, Math.min(mx, FS.target + (Math.random() < 0.5 ? -1 : 1)));
+  const active = [...FS.people.values()].filter((p) => !p.leaving);
+  if (active.length < FS.target) {
+    const cand = FS.pool.filter((n) => !FS.people.has(n));
+    if (cand.length) fsAddFisher(hallPick(cand));
+  } else if (active.length > FS.target) {
+    const removable = active.filter((p) => !fsCtl.participants.has(p.name) && fsCtl.bubbleP !== p);
+    if (removable.length) fsRemoveFisher(hallPick(removable));
+  }
+}
+
+// 水の小さな出来事: 波紋と、たまに魚の跳ね
+function fsWaterTick() {
+  if (!FS) return;
+  FS.waterTimer = setTimeout(fsWaterTick, hallRand(6000, 12000));
+  if (document.hidden || !FS.inView) return;
+  const box = $('#pond');
   if (!box) return;
+  const r = document.createElement('span');
+  r.className = 'pond-ripple';
+  r.style.left = hallRand(30, 70) + '%';
+  r.style.top = hallRand(54, 84) + '%';
+  box.appendChild(r);
+  setTimeout(() => r.remove(), 2800);
+  if (Math.random() < 0.3) {
+    const fish = box.querySelector('.pond-fish');
+    if (fish && !fish.classList.contains('jump')) {
+      fish.style.left = hallRand(32, 66) + '%';
+      fish.style.top = hallRand(56, 76) + '%';
+      fish.classList.add('jump');
+      setTimeout(() => fish.classList.remove('jump'), 1200);
+    }
+  }
+}
+
+// 最近のラリーのログ（読み物の枠）。再生風の演出は playLatestTalk を共用する
+function fsRenderLog() {
+  const box = $('#fishing-log');
+  if (!box || !FS) return;
   if (talkRevealTimer) { clearInterval(talkRevealTimer); talkRevealTimer = null; }
+  const rallies = FS.rallies;
+  if (!rallies.length) {
+    box.innerHTML = '<p class="muted">まだラリーはありません。住人たちが釣り場に集まると、ここに残ります。</p>';
+    return;
+  }
+  // 再生風の演出は、最新の数件からランダムに1件選ぶ（開くたびに同じ顔ぶれにしない）
+  const liveIdx = Math.floor(Math.random() * Math.min(3, rallies.length));
+  box.innerHTML = rallies.map((c, ci) => {
+    const at = parseTs(c.created_at);
+    const when = at
+      ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : '';
+    const live = ci === liveIdx ? ' talk-live-row' : '';
+    const lines = c.lines.map((l) => `<div class="talk-row${live}"><span class="p-fig" style="animation-delay:${(hashStr(l.name) % 20) / 7}s">${figureSvg(l.name, 'resident', 36)}</span><div class="talk-main"><p class="talk-name">${esc(l.name)}</p><p class="talk-bubble">${esc(l.text)}</p></div></div>`).join('');
+    return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">釣り場のラリー</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
+  }).join('');
+  playLatestTalk(box);
+}
+
+async function loadFishing() {
+  const box = $('#pond');
+  if (!box) return;
   try {
-    const tj = await (await fetch('/api/hall-talk')).json();
-    const convs = (tj.conversations || []).filter((c) => (c.lines || []).length);
-    if (!convs.length) {
-      box.innerHTML = '<p class="muted">まだおしゃべりはありません。住人たちがロビーに集まると、ここに残ります。</p>';
+    const [rj, fj] = await Promise.all([
+      (await fetch('/api/residents')).json(),
+      fetch('/api/fishing-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
+    ]);
+    const pool = (rj.residents || []).map((r) => r.name).filter(Boolean);
+    const rallies = (fj.conversations || []).filter((c) => (c.lines || []).length);
+    if (!pool.length) {
+      box.innerHTML = '<p class="muted pond-loading">まだ住人の記録がありません。住人たちが集まると、ここに現れます。</p>';
       return;
     }
-    // 再生風の演出は、最新の数件からランダムに1件選ぶ（開くたびに
-    // 同じ「最初の会話」ばかり再生される定型感をなくすため）
-    const liveIdx = Math.floor(Math.random() * Math.min(4, convs.length));
-    box.innerHTML = convs.map((c, ci) => {
-      const at = parseTs(c.created_at);
-      const when = at
-        ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-        : '';
-      const live = ci === liveIdx ? ' talk-live-row' : '';
-      const lines = c.lines.map((l) => `<div class="talk-row${live}"><span class="p-fig" style="animation-delay:${(hashStr(l.name) % 20) / 7}s">${figureSvg(l.name, 'resident', 36)}</span><div class="talk-main"><p class="talk-name">${esc(l.name)}</p><p class="talk-bubble">${esc(l.text)}</p></div></div>`).join('');
-      return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">ロビーの会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
-    }).join('');
-    playLatestTalk(box);
+    if (FS) {
+      clearTimeout(FS.popTimer);
+      clearTimeout(FS.waterTimer);
+      clearInterval(FS.refreshTimer);
+      clearTimeout(fsCtl.timer);
+    }
+    POND_SPOTS.forEach((s) => (s.taken = null));
+    fsCtl.playing = false;
+    fsCtl.participants.clear();
+    fsCtl.bubble = null; fsCtl.bubbleP = null; fsCtl.lastRally = null;
+    FS = { people: new Map(), pool, rallies, target: 0, popTimer: null, waterTimer: null, inView: false, refreshTimer: null };
+    box.innerHTML = pondDecor();
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver((es) => { if (FS) FS.inView = es[0].isIntersecting; }, { threshold: 0.04 }).observe(box);
+    }
+    const [mn, mx] = pondPhaseRange();
+    FS.target = hallRandInt(mn, mx);
+    // 最新ラリーの話者を優先して座らせ、残りを時間帯の人数まで静かな釣り人で埋める
+    const latest = rallies[0];
+    const speakers = latest ? [...new Set(latest.lines.map((l) => l.name))] : [];
+    for (const n of speakers) fsAddFisher(n);
+    const rest = [...pool].sort(() => Math.random() - 0.5);
+    for (const n of rest) {
+      if (FS.people.size >= Math.max(FS.target, speakers.length)) break;
+      fsAddFisher(n);
+    }
+    fsRenderLog();
+    if (hallReduced) {
+      // 動きを止める設定では、最新ラリーの最初の発言だけを静かに出す
+      if (latest) {
+        const line = latest.lines.find((l) => FS.people.has(l.name));
+        if (line) fsShowBubble(FS.people.get(line.name), line.name, line.text);
+      }
+      return;
+    }
+    FS.popTimer = setTimeout(fsPopTick, hallRand(12000, 20000));
+    FS.waterTimer = setTimeout(fsWaterTick, hallRand(4000, 8000));
+    if (latest) fsCtl.timer = setTimeout(() => fsPlayRally(latest), hallRand(1400, 2400));
+    // 誰も見ていない間に生まれたラリーも、開いている間に取り込む
+    FS.refreshTimer = setInterval(async () => {
+      try {
+        const t = await (await fetch('/api/fishing-talk')).json();
+        if (!FS) return;
+        const next = (t.conversations || []).filter((c) => (c.lines || []).length);
+        if (next.length && next[0].id !== (FS.rallies[0] || {}).id) {
+          FS.rallies = next;
+          fsRenderLog();
+        }
+      } catch { /* 取れなければ今の分で続ける */ }
+    }, 180000);
   } catch {
-    box.innerHTML = '<p class="muted">おしゃべりを読み込めませんでした。</p>';
+    box.innerHTML = '<p class="muted pond-loading">釣り場を読み込めませんでした。</p>';
   }
 }
 
@@ -1739,7 +1984,7 @@ function roamOnMedia(x, y) {
   return !!el && (el.tagName === 'IMG' || el.tagName === 'VIDEO');
 }
 
-const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'talk-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
+const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'fishing-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
 
 // 次の行き先: 近くの散歩（60%）／どこかのセクションの縁（26%）／縦の長旅（14%）。
 // 画像の上に重なる行き先は最大で素通り用に1回だけ許す。
@@ -1980,6 +2225,6 @@ loadVisitors();
 loadResidents();
 loadHall();
 loadLobby();
-loadTalk();
+loadFishing();
 loadStats();
 startRoam();

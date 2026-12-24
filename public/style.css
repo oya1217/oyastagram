@@ -226,7 +226,7 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 @keyframes wander{0%,100%{transform:translate(0,0) rotate(-1.2deg)}33%{transform:translate(var(--dx,14px),var(--dy,8px)) rotate(1.2deg)}66%{transform:translate(calc(var(--dx,14px)*-.6),calc(var(--dy,8px)*.7)) rotate(-2deg)}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 
-/* ---- 会話ログの見出し（住人のおしゃべりで使う） ---- */
+/* ---- 会話ログの見出し（釣り場のラリーログで使う） ---- */
 .flow-when{color:var(--soft);font-size:.72rem;margin-left:auto}
 .flow-talk{background:#fdf3d0;border:2px solid var(--ink);border-radius:var(--wonky);padding:7px 10px;margin:9px 0}
 .flow-talk-head{margin:0 0 4px;display:flex;align-items:center;gap:6px}
@@ -239,10 +239,49 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .talk-row.talk-pending{opacity:0;transform:translateY(5px)}
 @media(prefers-reduced-motion:reduce){.talk-row{transition:none}}
 
-/* ---- 住人のおしゃべり: 広間のベンチの隅、会話ログの置き場 ---- */
-#talk-section{grid-column:1/-1;background:#d9f2fb}
+/* ---- 会話ログの置き場（釣り場のラリーログで使う） ---- */
 .talk-log{max-height:320px;overflow-y:auto;border:3px solid var(--ink);border-radius:var(--wonky);background:var(--white);padding:6px 12px;margin-top:6px}
 .talk-log .flow-talk:first-child{margin-top:4px}
+
+/* ---- 釣り場: 池の両岸で釣りをしながら哲学会話のラリーをする場所 ---- */
+#fishing-section{grid-column:1/-1;background:#d3ecd9}
+.pond{position:relative;height:250px;margin-top:6px;border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden;background:#b5dda1}
+.pond-loading{position:absolute;left:14px;top:12px;z-index:5}
+.pond-scene{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.pond-grass{fill:#aed49c}
+.pond-sand{fill:#e8d9a8}
+.pond-water{fill:#7fc7e8}
+.pond-shine{fill:#cdeffd;opacity:.6}
+.pond-lily{fill:#4d9e63}
+.pond-reed{fill:none;stroke:#3e7d4e;stroke-width:4;stroke-linecap:round}
+/* 昼と夜で池の色も変わる（html[data-phase] は app.js が付ける） */
+html[data-phase="morning"] .pond-water{fill:#8fd0ee}
+html[data-phase="evening"] .pond-grass{fill:#c9c48d}
+html[data-phase="evening"] .pond-water{fill:#e8a56b}
+html[data-phase="evening"] .pond-shine{fill:#ffd9a0}
+html[data-phase="night"] .pond-grass{fill:#4a6b52}
+html[data-phase="night"] .pond-sand{fill:#8a7a54}
+html[data-phase="night"] .pond-water{fill:#3a6ea8}
+html[data-phase="night"] .pond-shine{fill:#7fa8d0;opacity:.35}
+html[data-phase="deep"] .pond-grass{fill:#33473c}
+html[data-phase="deep"] .pond-sand{fill:#6b5f45}
+html[data-phase="deep"] .pond-water{fill:#274b78}
+html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
+.fs-fisher{will-change:left,top}
+.fs-rod{position:absolute;top:4%;width:86px;z-index:2;pointer-events:none}
+.fs-left .fs-rod{left:56%}
+.fs-right .fs-rod{right:56%;transform:scaleX(-1)}
+.fs-bobber{transform-box:fill-box;transform-origin:center;animation:bobber 3.4s ease-in-out infinite}
+@keyframes bobber{0%,100%{transform:translateY(0)}50%{transform:translateY(2.2px)}}
+.pond-ripple{position:absolute;width:36px;height:13px;border:2px solid rgba(255,255,255,.9);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:1;animation:ripple 2.7s ease-out forwards}
+@keyframes ripple{0%{opacity:.95;transform:translate(-50%,-50%) scale(.35)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
+.pond-fish{position:absolute;width:27px;z-index:1;opacity:0;pointer-events:none;line-height:0}
+.pond-fish svg{display:block;width:100%;height:auto}
+.pond-fish.jump{animation:fishjump 1.15s ease-in-out}
+@keyframes fishjump{0%{opacity:0;transform:translateY(7px) rotate(-24deg)}22%{opacity:1}50%{transform:translateY(-17px) rotate(9deg)}100%{opacity:0;transform:translateY(9px) rotate(38deg)}}
+.fishing-log{max-height:340px}
+@media(max-width:850px){.pond{height:215px}.fs-rod{width:70px}}
+@media(prefers-reduced-motion:reduce){.fs-bobber,.pond-ripple,.pond-fish.jump{animation:none}.pond-ripple{display:none}}
 
 /* ---- 広間の吹き出し: 会話している人の頭上にだけ出る ---- */
 .hall-bubble{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translate(calc(-50% + var(--bshift,0px)),var(--bshifty,0px));z-index:6;width:max-content;max-width:min(230px,80vw);overflow-wrap:break-word;background:var(--white);border:2px solid var(--ink);border-radius:12px 9px 13px 10px;padding:6px 10px;font-size:12px;line-height:1.6;font-weight:700;text-align:left;box-shadow:0 2px 0 rgba(0,0,0,.12)}

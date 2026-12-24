@@ -20,6 +20,7 @@ const { parseResident } = store;
 const { generateAudience } = require('./lib/audience');
 const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
 const { pokeResidentLife } = require('./lib/resident_life');
+const { isFishingLines } = require('./lib/hall_talk');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -291,7 +292,16 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/stats') { return sendJson(res, 200, await statsData()); }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
-      const conversations = await store.listConversations(20);
+      // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く
+      const conversations = (await store.listConversations(30))
+        .filter((c) => !isFishingLines(c.lines));
+      return sendJson(res, 200, { conversations });
+    }
+    if (req.method === 'GET' && p === '/api/fishing-talk') {
+      pokeResidentLife();
+      const conversations = (await store.listConversations(50))
+        .filter((c) => isFishingLines(c.lines))
+        .slice(0, 6);
       return sendJson(res, 200, { conversations });
     }
     if (req.method === 'GET' && p === '/api/visitors') { pokeResidentLife(); return sendJson(res, 200, { visitors: await visitorsData() }); }
