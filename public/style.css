@@ -231,7 +231,7 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .life-meter-unit{font-size:.45em;font-weight:700;margin-left:.2em}
 .life-meter-note{font-size:12px;margin:0}
 .weather-line{font-size:13px;margin:7px 0 0;color:var(--soft)}
-.visit-line{font-size:13px;margin:7px 0 0;color:var(--soft)}
+.visit-line{font-size:11px;margin:0 0 6px;color:var(--soft);opacity:.75}
 .weather-glyph{margin-right:.45em;font-size:14px}
 /* 住人の体力ゲージ: 名前の下の小さなバー。減ってきたら色が変わる */
 .hp{display:block;width:36px;height:5px;background:rgba(255,255,255,.85);border:1.5px solid var(--ink);border-radius:999px;overflow:hidden}
