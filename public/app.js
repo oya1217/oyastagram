@@ -391,31 +391,47 @@ box.innerHTML = decor + list.map((p) => {
   }
 }
 
-// ---- 広間の会話: 架空の住人たちの立ち話（人間への愚痴と、なだめと訂正） ----
-async function loadHallTalk() {
-  const box = $('#hall-talk');
+// ---- コメントの流れ: 住人の反応と広間の立ち話を1本の時系列に集約 ----
+// 作品ごとに積み上げるのではなく、YouTube のコメント欄のように
+// 新しいものが上、古いものが下へ流れる1か所の流れとして見せる。
+async function loadFlow() {
+  const box = $('#reaction-flow');
   if (!box) return;
   try {
-    const j = await (await fetch('/api/hall-talk')).json();
-    const convs = j.conversations || [];
-    if (!convs.length) {
-      box.innerHTML = '<p class="muted">まだ会話はありません。住人たちが広間に集まると、ここに立ち話が残ります。</p>';
+    const [fj, tj] = await Promise.all([
+      (await fetch('/api/feed')).json(),
+      (await fetch('/api/hall-talk')).json(),
+    ]);
+    const items = [];
+    for (const w of fj.works || []) {
+      for (const r of (w.audience && w.audience.comments) || []) {
+        items.push({
+          at: parseTs(r.created_at) || 0, type: 'comment',
+          name: r.resident_name, title: w.title, body: r.body, created_at: r.created_at,
+        });
+      }
+    }
+    for (const c of tj.conversations || []) {
+      items.push({ at: parseTs(c.created_at) || 0, type: 'talk', lines: c.lines || [], created_at: c.created_at });
+    }
+    items.sort((a, b) => b.at - a.at);
+    const list = items.slice(0, 80);
+    if (!list.length) {
+      box.innerHTML = '<p class="muted">まだ反応はありません。住人たちが来館すると、ここに流れ始めます。</p>';
       return;
     }
-    box.innerHTML = convs.map((c) => {
-      const first = c.lines && c.lines[0] ? c.lines[0].name : '';
-      const when = c.created_at
-        ? new Date(parseTs(c.created_at)).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+    box.innerHTML = list.map((it) => {
+      const when = it.created_at
+        ? new Date(it.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
         : '';
-      const lines = (c.lines || []).map((l) => {
-        const side = l.name === first ? 'talk-left' : 'talk-right';
-        const color = residentMark(l.name).color;
-        return `<div class="talk-line ${side}"><span class="talk-name"><i class="talk-dot" style="background:${color}"></i>${esc(l.name)}<span class="p-fic">架空</span></span><p class="talk-bubble">${esc(l.text)}</p></div>`;
-      }).join('');
-      return `<div class="talk-thread">${lines}<p class="talk-when muted">${esc(when)}</p></div>`;
+      if (it.type === 'comment') {
+        return `<div class="flow-row"><span class="p-fig" style="animation-delay:${(hashStr(it.name) % 20) / 7}s">${figureSvg(it.name, 'resident', 23)}</span><div class="flow-main"><p class="flow-head"><b>${esc(it.name)}</b><span class="p-fic">架空</span><span class="flow-work">『${esc(it.title)}』</span><span class="flow-when">${esc(when)}</span></p><p class="flow-body">${esc(it.body)}</p></div></div>`;
+      }
+      const lines = it.lines.map((l) => `<p class="flow-talk-line"><b>${esc(l.name)}</b> ${esc(l.text)}</p>`).join('');
+      return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">広間の会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
     }).join('');
   } catch {
-    box.innerHTML = '<p class="muted">会話を読み込めませんでした。</p>';
+    box.innerHTML = '<p class="muted">流れを読み込めませんでした。</p>';
   }
 }
 
@@ -452,5 +468,5 @@ loadFeed();
 loadVisitors();
 loadResidents();
 loadHall();
-loadHallTalk();
+loadFlow();
 loadStats();
