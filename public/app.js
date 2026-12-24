@@ -2479,8 +2479,28 @@ async function loadWeather() {
   } catch { /* 取れなければ静かに隠れたまま */ }
 }
 
+// 人間の来館カウンター：セッションに1回だけビーコンを送り、人数を表示する。
+// 記録されるのは時刻だけ（誰が来たかは残らない）。
+async function loadHumanVisits() {
+  const line = document.getElementById('visit-line');
+  if (!line) return;
+  try {
+    if (!sessionStorage.getItem('oya-human-visit')) {
+      await fetch('/api/visit', { method: 'POST' });
+      try { sessionStorage.setItem('oya-human-visit', '1'); } catch { /* 保存できなくても表示は続ける */ }
+    }
+    const j = await (await fetch('/api/visits')).json();
+    const t = document.getElementById('visit-today');
+    const all = document.getElementById('visit-total');
+    if (t) t.textContent = j.today;
+    if (all) all.textContent = j.total;
+    line.hidden = false;
+  } catch { /* 取れなければ静かに隠れたまま */ }
+}
+
 loadSkill();
 loadWeather();
+loadHumanVisits();
 refreshOwnerUI();
 loadFeed();
 loadVisitors();

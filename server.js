@@ -18,7 +18,7 @@ const http = require('node:http');
 const store = require('./lib/store');
 const { parseResident } = store;
 const { generateAudience } = require('./lib/audience');
-const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
+const { identifyAi, recordVisit, visitorsData, isBotUserAgent, recordHumanVisit, humanVisitCounts } = require('./lib/visitors');
 const { pokeResidentLife, generateFreshConversations } = require('./lib/resident_life');
 const { isFishingLines } = require('./lib/hall_talk');
 const { getWeather, getLastError } = require('./lib/weather');
@@ -76,6 +76,10 @@ function isOwner(req) {
 const FRESH_TALK_INTERVAL_MS = 3 * 60 * 1000;
 let freshTalkCache = { at: 0, conversations: [] };
 let freshTalkGenerating = false;
+
+// 人間の来館ビーコンの連続記録を抑えるメモ（IP+UAごと10分。保存はしない）
+const beaconSeen = new Map();
+const BEACON_INTERVAL_MS = 10 * 60 * 1000;
 
 // 鑑賞POSTの簡易レート制限（IPごとに1時間20件まで）
 const rateMap = new Map();
@@ -369,6 +373,21 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { conversations });
     }
     if (req.method === 'GET' && p === '/api/visitors') { pokeResidentLife(); return sendJson(res, 200, { visitors: await visitorsData() }); }
+    // 人間の来館カウンター：ビーコン（ブラウザのJSから、セッションに1回だけ呼ばれる）。
+    // 記録するのは時刻だけ。ボットらしいUAは数えない。
+    if (req.method === 'POST' && p === '/api/visit') {
+      const ua = req.headers['user-agent'] || '';
+      if (isBotUserAgent(ua)) return sendJson(res, 200, { ok: false, skipped: 'bot' });
+      const bk = `${req.socket.remoteAddress || ''}|${ua}`;
+      const now = Date.now();
+      if (beaconSeen.size > 5000) beaconSeen.clear();
+      if (!beaconSeen.has(bk) || now - beaconSeen.get(bk) >= BEACON_INTERVAL_MS) {
+        beaconSeen.set(bk, now);
+        await recordHumanVisit();
+      }
+      return sendJson(res, 200, { ok: true, ...(await humanVisitCounts()) });
+    }
+    if (req.method === 'GET' && p === '/api/visits') { return sendJson(res, 200, await humanVisitCounts()); }
     if (req.method === 'GET' && p === '/api/residents') {
       pokeResidentLife();
       const residents = (await store.listResidentsRaw()).map(parseResident);
