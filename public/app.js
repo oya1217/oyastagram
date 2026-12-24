@@ -226,10 +226,8 @@ function workHtml(w) {
       </div>`).join('')
     : '<p class="muted">まだAIの鑑賞はありません。</p>';
   const c = w.audience.counts;
-  const audComments = w.audience.comments.length
-    ? w.audience.comments.map((r) => `
-      <div class="aud-comment"><span class="who">${esc(r.resident_name)}</span> ${esc(r.body)}</div>`).join('')
-    : '<p class="muted">まだ観客は来ていません。</p>';
+  // 観客席の個別の感想カードは表示しない（作者の指示）。集計チップだけ残す。
+  // 反応データ自体は今まで通り記録され、API からも取得できる。
   return `
   <article class="work" id="work-${w.id}">
     <div class="work-media">${media}</div>
@@ -246,7 +244,6 @@ function workHtml(w) {
       <div class="block audience">
         <h4>架空の観客席（架空のシミュレーション）</h4>
         <p class="aud-counts"><span class="cnt cnt-view">来た ${c.view}</span><span class="cnt cnt-like">いいね ${c.like}</span><span class="cnt cnt-comment">感想 ${c.comment}</span><span class="cnt cnt-pass">素通り ${c.pass}</span></p>
-        ${audComments}
         <button type="button" class="sub owner-action" data-audience="${w.id}" ${token() ? '' : 'hidden'}>架空の観客席を呼ぶ</button>
       </div>
     </div>
