@@ -2435,24 +2435,28 @@ window.addEventListener('resize', () => {
   }
 });
 
-// 今日のことば（/api/word）。日替わりの1語を大きく見せ、読み・分類・
-// やさしい意味・例文を添える。受け取った語は一言生成（lbGenLine 'word'）
-// にも使う。
+// 今日のことば（/api/word）。表示は格言カードの下に小さい1行（語＋読み）
+// だけを出し、意味・例文・分類は折りたたみの中に残す。受け取った語は
+// 一言生成（lbGenLine 'word'）にも使う（サーバー側の仕組みは不変）。
 async function loadWord() {
   const box = $('#word');
+  const line = $('#word-line');
   try {
     const j = await (await fetch('/api/word')).json();
     const w = j && j.word;
     if (!w || !w.word) {
-      if (box) box.innerHTML = '<p class="muted">今日のことばはお休みです。</p>';
+      if (line) line.textContent = '今日のことばはお休みです。';
+      if (box) box.innerHTML = '';
       return;
     }
     dailyWord = w;
+    if (line) line.textContent = `今日のことば：${w.word}（${w.reading}）`;
     if (!box) return;
     const season = w.season ? `・${esc(w.season)}` : '';
-    box.innerHTML = `<p class="word-main"><span class="word-text">${esc(w.word)}</span><span class="word-reading">${esc(w.reading)}</span><span class="word-cat">${esc(w.category)}${season}</span></p><p class="word-meaning">${esc(w.meaning)}</p><p class="word-example">例：${esc(w.example)}</p>`;
+    box.innerHTML = `<p class="word-meaning">${esc(w.meaning)}</p><p class="word-example">例：${esc(w.example)}</p><p class="word-meta"><span class="word-cat">${esc(w.category)}${season}</span></p>`;
   } catch {
-    if (box) box.innerHTML = '<p class="muted">ことばを取得できませんでした。</p>';
+    if (line) line.textContent = '今日のことば：取得できませんでした。';
+    if (box) box.innerHTML = '';
   }
 }
 

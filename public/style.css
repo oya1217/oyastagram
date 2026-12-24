@@ -75,7 +75,7 @@ h1 span:nth-child(5n){color:var(--pink)}
 .walking-sub{font-size:16px;font-weight:700;margin:0 0 4px}
 .walking-canvas{display:block;width:100%;height:auto;border:var(--outline);border-radius:4px 9px 6px 12px;background:#f8f2df}
 .walking-info{font-size:14px;margin:10px 0 0;font-variant-numeric:tabular-nums}
-.quote-text{font-size:clamp(20px,3vw,26px);font-weight:700;line-height:1.6;margin:2px 0 8px}
+.quote-text{font-size:clamp(24px,3.6vw,32px);font-weight:900;line-height:1.6;margin:2px 0 8px}
 .quote-by{font-size:14px;color:var(--soft);margin:0;text-align:right}
 .paper-entry{border-top:2px dashed var(--soft);padding:13px 2px 11px}
 .paper-entry:first-child{border-top:none;padding-top:0}
@@ -188,9 +188,15 @@ label{display:block;font-weight:700}
 details.fold[open]>.fold-summary{margin-bottom:12px}
 details.fold[open]>.fold-summary::after{content:"▾"}
 .visitors-summary{font-size:14px;font-weight:700}
-/* 今日のことば・格言の統合カード */
-.wq-label{font-size:14px;font-weight:900;color:var(--soft);letter-spacing:.06em;margin:0 0 8px}
-.wq-quote{border-top:2px dashed var(--soft);margin-top:18px;padding-top:16px}
+/* 今日の格言が主役のカード（純度フェーズ4）: 格言を大きく、ことばは下の小さい1行に */
+.quote-main-card{background:var(--white)}
+.word-fold{margin-top:18px;border-top:2px dashed var(--soft);padding-top:10px}
+.word-line{cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:var(--soft)}
+.word-line::-webkit-details-marker{display:none}
+.word-line::after{content:"▸";margin-left:8px;font-weight:900}
+.word-fold[open ]>.word-line::after{content:"▾"}
+.word-fold #word{margin-top:8px}
+.word-meta{margin:6px 0 0}
 /* 作者ログインはフッターの中に小さく置く */
 .site-footer .owner-login{display:block;max-width:560px;margin:16px auto 8px;background:var(--paper);color:var(--ink);border:var(--outline);border-radius:var(--wonky);padding:12px 14px;text-align:left}
 .site-footer .owner-login h2{font-size:15px;margin:0 0 8px}
