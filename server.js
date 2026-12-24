@@ -273,6 +273,13 @@ const server = http.createServer(async (req, res) => {
         title: b.title, artist_note: b.artist_note || '', tags: b.tags || '',
         media_file: fname, media_mime: b.media_mime,
       });
+      // 新作が投稿されたら、架空の観客席の初回分を自動で呼ぶ（ボタンの自動化）。
+      // 失敗しても投稿自体は成功として返す。
+      try {
+        await generateAudience(id);
+      } catch (e) {
+        console.error('観客席の自動呼び出しに失敗しました:', e && e.message || e);
+      }
       return sendJson(res, 201, { id });
     }
 
