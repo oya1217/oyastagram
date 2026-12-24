@@ -305,10 +305,18 @@ function tileHtml(w) {
   const thumb = w.media_mime.startsWith('video/')
     ? `<video src="${esc(w.media_url)}" preload="metadata" muted playsinline></video>`
     : `<img src="${esc(w.media_url)}" alt="" loading="lazy">`;
+  // 昔の作品が最近また見られていたら（再発見など）、タイルに小さな印を出す。
+  // 判定はフィードに含まれる最近の反応（3日以内）だけで行う。
+  const recent = (w.audience && w.audience.recent) || [];
+  const again = recent.some((r) => {
+    const t = parseTs(r.created_at);
+    return t && Date.now() - t < 3 * 24 * 60 * 60 * 1000;
+  });
   return `
   <button type="button" class="archive-tile" data-work-id="${w.id}" aria-label="「${esc(w.title)}」を大きく見る">
     <span class="tile-media">${thumb}</span>
     <span class="tile-title">${esc(w.title)}</span>
+    ${again ? '<span class="tile-again">最近また見られています</span>' : ''}
   </button>`;
 }
 
@@ -2725,6 +2733,7 @@ async function loadSince() {
       else if (e.kind === 'talk') text = `架空の住人の会話がありました。「${esc(e.excerpt)}」`;
       else if (e.kind === 'paper') text = `資料室に新しい論文『${esc(e.title)}』が届きました。`;
       else if (e.kind === 'walking') text = `アクション・ウォーキングに記録が増えました（${esc(e.date)}：${Number(e.steps).toLocaleString('ja-JP')}歩）。`;
+      else if (e.kind === 'event') text = `架空の住人のできごと：${esc(e.text)}`;
       return `<li><span class="since-date">${esc(date)}</span>${text}</li>`;
     }).join('');
     box.hidden = false;

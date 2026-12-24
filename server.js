@@ -21,6 +21,7 @@ const { generateAudience } = require('./lib/audience');
 const { identifyAi, recordVisit, visitorsData, isBotUserAgent, recordHumanVisit, humanVisitCounts } = require('./lib/visitors');
 const { pokeResidentLife, generateFreshConversations } = require('./lib/resident_life');
 const { isFishingLines } = require('./lib/hall_talk');
+const { isEventLines, listEvents } = require('./lib/events');
 const { getWeather, getLastError } = require('./lib/weather');
 const { todaysWord } = require('./lib/word');
 const { todaysQuote } = require('./lib/quote');
@@ -354,7 +355,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/walking') { return sendJson(res, 200, { days: walkingData() }); }
     // 留守中のできごと：ts（epoch ms）以降に実際に起きたことだけを分類して返す。
     // 新しい作品／実在AIの鑑賞／釣り場のラリー／架空の住人の会話1件／
-    // 資料室の新しい論文／アクション・ウォーキングの新しい記録。
+    // 資料室の新しい論文／アクション・ウォーキングの新しい記録／
+    // 架空の住人の具体的な出来事（lib/events.js の記録。再発見・食い違い等）。
     // 論文は data/papers.json の added（JSTの日付）しか時刻情報がないため、
     // その日の終わり（JST 23:59:59）を到着時刻として扱う。歩行記録も同様。
     if (req.method === 'GET' && p === '/api/since') {
@@ -375,6 +377,7 @@ const server = http.createServer(async (req, res) => {
       }
       let talkUsed = false;
       for (const c of await store.listConversations(50)) {
+        if (isEventLines(c.lines)) continue; // 出来事ログは下で別枠に集める
         const at = createdMs(c.created_at);
         if (at <= since) continue;
         const first = (c.lines || []).find((l) => l && l.text);
@@ -395,11 +398,26 @@ const server = http.createServer(async (req, res) => {
         const at = Date.parse(`${d.date}T23:59:59+09:00`);
         if (Number.isFinite(at) && at > since) events.push({ kind: 'walking', date: d.date, steps: d.steps, at });
       }
-      const cap = { appreciation: 3, work: 2, rally: 2, paper: 2, walking: 2, talk: 1 };
+      // 架空の住人の「出来事」（再発見・意見の食い違い・静かな帰宅など）。
+      // シミュレーションで実際に起きて記録されたものだけが入る。
+      for (const e of await listEvents(store)) {
+        const at = createdMs(e.created_at);
+        if (at > since) events.push({ kind: 'event', type: e.type, text: e.text, at });
+      }
+      // 出来事は具体的なので、汎用の会話ハイライト（talk）より優先する:
+      // 出来事が1件でもあれば talk は出さない。出来事は最大3件まで先に確保し、
+      // 残りの枠を他の種類で新しい順に埋める（全体で最大6件）。
+      const cap = { appreciation: 3, work: 2, rally: 2, paper: 2, walking: 2, talk: 1, event: 3 };
       const seenCount = {};
-      const picked = events
+      const take = (e) => {
+        seenCount[e.kind] = (seenCount[e.kind] || 0) + 1;
+        return seenCount[e.kind] <= (cap[e.kind] || 1);
+      };
+      const sorted = events.sort((a, b) => b.at - a.at);
+      const pickedEvents = sorted.filter((e) => e.kind === 'event' && take(e)).slice(0, cap.event);
+      const rest = sorted.filter((e) => e.kind !== 'event' && !(e.kind === 'talk' && pickedEvents.length) && take(e));
+      const picked = [...pickedEvents, ...rest]
         .sort((a, b) => b.at - a.at)
-        .filter((e) => { seenCount[e.kind] = (seenCount[e.kind] || 0) + 1; return seenCount[e.kind] <= (cap[e.kind] || 1); })
         .slice(0, 6);
       return sendJson(res, 200, { since, events: picked });
     }
@@ -417,10 +435,10 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/quote') { return sendJson(res, 200, { quote: todaysQuote() }); }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
-      // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く。
+      // 釣り場のラリーと出来事ログは別枠なので、ここでは除く。
       // 再生プールは最新の30件まで（古い在庫が支配的にならないように）。
       const conversations = (await store.listConversations(30))
-        .filter((c) => !isFishingLines(c.lines));
+        .filter((c) => !isFishingLines(c.lines) && !isEventLines(c.lines));
       return sendJson(res, 200, { conversations });
     }
     if (req.method === 'GET' && p === '/api/hall-talk/fresh') {
