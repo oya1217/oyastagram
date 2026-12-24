@@ -2481,11 +2481,12 @@ async function loadWeather() {
 
 // 人間の来館カウンター：セッションに1回だけビーコンを送り、人数を表示する。
 // 記録されるのは時刻だけ（誰が来たかは残らない）。
+// 作者本人のブラウザ（合言葉が保存済み）は数えない（2026-12-25 本人の希望）。
 async function loadHumanVisits() {
   const line = document.getElementById('visit-line');
   if (!line) return;
   try {
-    if (!sessionStorage.getItem('oya-human-visit')) {
+    if (!token() && !sessionStorage.getItem('oya-human-visit')) {
       await fetch('/api/visit', { method: 'POST' });
       try { sessionStorage.setItem('oya-human-visit', '1'); } catch { /* 保存できなくても表示は続ける */ }
     }
