@@ -21,8 +21,9 @@ button,a,input,textarea{touch-action:manipulation}
 .site-header{position:relative;overflow:visible;background:var(--blue);border-bottom:4px solid var(--ink);color:var(--white)}
 .entrance{position:relative;max-width:1190px;min-height:300px;margin:auto;padding:38px 36px 34px;display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:center;gap:25px}
 .title-area{position:relative;z-index:1}
-.katakana-name{font-size:14px;font-weight:900;letter-spacing:.2em;margin:0 0 8px;color:var(--yellow)}
 h1{font-size:clamp(32px,5.5vw,78px);line-height:1.12;letter-spacing:-.055em;margin:0 0 19px;font-weight:900;white-space:nowrap;color:var(--yellow)}
+h1.site-title{letter-spacing:.01em;margin:0 0 4px}
+.alpha-name{font-size:13px;font-weight:900;letter-spacing:.45em;margin:0 0 16px;color:var(--white)}
 h1 span{display:inline-block;transform:rotate(-3deg)}
 h1 span:nth-child(2n){transform:rotate(3deg) translateY(3px)}
 h1 span:nth-child(3n){color:var(--white);transform:rotate(-4deg) translateY(-3px)}
@@ -188,6 +189,13 @@ label{display:block;font-weight:700}
 details.fold[open]>.fold-summary{margin-bottom:12px}
 details.fold[open]>.fold-summary::after{content:"▾"}
 .visitors-summary{font-size:14px;font-weight:700}
+.residents-summary{font-size:14px;font-weight:700}
+.fold-summary .fold-title.small{font-size:16px}
+.fishing-past{margin-top:10px}
+/* 新しいAIの鑑賞が届いたときの小さな印（点灯する点だけ。数字バッジは付けない） */
+.new-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 7px 2px rgba(239,50,47,.55);margin-left:8px;vertical-align:super;animation:new-dot-pulse 2.2s ease-in-out infinite}
+@keyframes new-dot-pulse{0%,100%{box-shadow:0 0 5px 1px rgba(239,50,47,.4)}50%{box-shadow:0 0 9px 3px rgba(239,50,47,.7)}}
+@media(prefers-reduced-motion:reduce){.new-dot{animation:none}}
 /* 今日の格言が主役のカード（純度フェーズ4）: 格言を大きく、ことばは下の小さい1行に */
 .quote-main-card{background:var(--white)}
 .word-fold{margin-top:18px;border-top:2px dashed var(--soft);padding-top:10px}
@@ -261,6 +269,8 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .life-meter-number{font-size:clamp(30px,4.5vw,44px);font-weight:900;line-height:1.15;margin:0;font-variant-numeric:tabular-nums}
 .life-meter-unit{font-size:.45em;font-weight:700;margin-left:.2em}
 .weather-line{font-size:13px;margin:7px 0 0;color:var(--soft)}
+/* 夜・深夜は地の色が暗いので、天気の1行は明るい文字色にして溶け込ませない */
+html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{color:#e8efff;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .weather-top{grid-column:1/-1;margin:0;padding:0 4px}
 .visit-line{font-size:11px;margin:0 0 6px;color:var(--soft);opacity:.75}
 /* 留守中のできごと: 再訪時だけ静かに現れるカード */

@@ -254,6 +254,53 @@ function workHtml(w) {
 let feedWorks = [];
 let featuredId = null; // null = 最新作
 
+// 新しい実在AIの鑑賞が届いていたら、小さな点の印を出す（数字バッジなし）。
+// 前回見た最新の鑑賞idを localStorage に持ち、初回訪問では印を出さない。
+const APPR_SEEN_KEY = 'oyastagram_seen_appr_id';
+let pendingNewAppr = null; // { id, workId } 未見の最新鑑賞
+let pendingSeenId = 0;     // 見たら保存する id
+let apprObserver = null;
+
+function clearNewAppr() {
+  try { localStorage.setItem(APPR_SEEN_KEY, String(pendingSeenId)); } catch { /* 保存できなくても表示だけ消す */ }
+  pendingNewAppr = null;
+  document.querySelectorAll('.new-dot').forEach((d) => d.remove());
+  if (apprObserver) { apprObserver.disconnect(); apprObserver = null; }
+}
+
+function applyNewApprDot(featured) {
+  if (apprObserver) { apprObserver.disconnect(); apprObserver = null; }
+  if (!pendingNewAppr) return;
+  const navLink = document.querySelector('.room-nav a[href="#feed"]');
+  if (navLink && !navLink.querySelector('.new-dot')) {
+    const d = document.createElement('span');
+    d.className = 'new-dot';
+    d.title = '新しいAIの鑑賞が届いています';
+    navLink.appendChild(d);
+  }
+  if (!featured || featured.id !== pendingNewAppr.workId) return;
+  const art = document.querySelector('#works .work');
+  if (!art) return;
+  const h3 = art.querySelector('h3');
+  if (h3 && !h3.querySelector('.new-dot')) {
+    const d = document.createElement('span');
+    d.className = 'new-dot';
+    d.title = '新しいAIの鑑賞が届いています';
+    h3.appendChild(d);
+  }
+  // 鑑賞記録のブロックが見えたら少し待って印を消し、見たものとして記録する
+  const block = art.querySelector('.block');
+  if (block && 'IntersectionObserver' in window) {
+    let timer = null;
+    apprObserver = new IntersectionObserver((es) => {
+      if (es[0].isIntersecting) {
+        if (!timer) timer = setTimeout(clearNewAppr, 2500);
+      } else if (timer) { clearTimeout(timer); timer = null; }
+    }, { threshold: 0.25 });
+    apprObserver.observe(block);
+  }
+}
+
 function tileHtml(w) {
   const thumb = w.media_mime.startsWith('video/')
     ? `<video src="${esc(w.media_url)}" preload="metadata" muted playsinline></video>`
@@ -290,6 +337,7 @@ function renderFeed() {
       $('#feed').scrollIntoView({ block: 'start' });
     });
   }
+  applyNewApprDot(featured);
   const rest = works.filter((w) => w.id !== featured.id);
   const block = $('#archive-block');
   block.hidden = rest.length === 0;
@@ -317,6 +365,27 @@ async function loadFeed() {
   }
   $('#feed-status').hidden = true;
   feedWorks = j.works;
+  // 未見の新しい鑑賞があるか判定（初回訪問は基準だけ記録して印なし）
+  let newestAppr = null;
+  for (const w of feedWorks) {
+    for (const a of (w.appreciations || [])) {
+      if (a.id != null && (!newestAppr || a.id > newestAppr.id)) newestAppr = { id: a.id, workId: w.id };
+    }
+  }
+  let seen = null;
+  try {
+    const v = localStorage.getItem(APPR_SEEN_KEY);
+    if (v != null && v !== '') seen = Number(v);
+  } catch { /* localStorage が使えない環境では印を出さない */ }
+  if (seen == null || Number.isNaN(seen)) {
+    try { localStorage.setItem(APPR_SEEN_KEY, String(newestAppr ? newestAppr.id : 0)); } catch { /* noop */ }
+    pendingNewAppr = null;
+  } else if (newestAppr && newestAppr.id > seen) {
+    pendingNewAppr = newestAppr;
+    pendingSeenId = newestAppr.id;
+  } else {
+    pendingNewAppr = null;
+  }
   renderFeed();
 }
 
@@ -375,6 +444,8 @@ async function loadVisitors() {
 
 async function loadResidents() {
   const j = await (await fetch('/api/residents')).json();
+  const rsum = $('#residents-summary');
+  if (rsum) rsum.textContent = `架空の住人 ${j.residents.length}人`;
   $('#residents').innerHTML = j.residents.map((r) => {
     const st = r.status === '常連' ? '<span class="st-regular">常連</span>'
       : r.status === '離れ気味' ? '<span class="st-drift">離れ気味</span>' : esc(r.status);
@@ -2019,17 +2090,22 @@ function fsRenderLog() {
     box.innerHTML = '<p class="muted">まだラリーはありません。住人たちが釣り場に集まると、ここに残ります。</p>';
     return;
   }
-  // 再生風の演出は、最新の数件からランダムに1件選ぶ（開くたびに同じ顔ぶれにしない）
-  const liveIdx = Math.floor(Math.random() * Math.min(3, rallies.length));
-  box.innerHTML = rallies.map((c, ci) => {
+  // 最新のラリーを大きく見せ、過去分は折りたたみにしまう（純度フェーズ）
+  const rallyHtml = (c, isLive) => {
     const at = parseTs(c.created_at);
     const when = at
       ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
       : '';
-    const live = ci === liveIdx ? ' talk-live-row' : '';
+    const live = isLive ? ' talk-live-row' : '';
     const lines = c.lines.map((l) => `<div class="talk-row${live}"><span class="p-fig" style="animation-delay:${(hashStr(l.name) % 20) / 7}s">${figureSvg(l.name, 'resident', 36)}</span><div class="talk-main"><p class="talk-name">${esc(l.name)}</p><p class="talk-bubble">${esc(l.text)}</p></div></div>`).join('');
     return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">釣り場のラリー</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
-  }).join('');
+  };
+  let html = rallyHtml(rallies[0], true);
+  const past = rallies.slice(1);
+  if (past.length) {
+    html += `<details class="fold fishing-past"><summary class="fold-summary"><span class="fold-title small">これまでの釣り場の会話</span><span class="residents-summary">${past.length}件</span></summary>${past.map((c) => rallyHtml(c, false)).join('')}</details>`;
+  }
+  box.innerHTML = html;
   playLatestTalk(box);
 }
 
