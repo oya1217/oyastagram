@@ -353,6 +353,9 @@ async function loadHall() {
       (await fetch('/api/residents')).json(),
 (await fetch('/api/feed')).json(),
     ]);
+    const tj = await fetch('/api/hall-talk').then((r) => r.json()).catch(() => ({ conversations: [] }));
+    // 最新の会話（API は新しい順）。吹き出しはこの会話の発言者だけに出す。
+    const latestTalk = (tj.conversations || []).find((c) => (c.lines || []).length) || null;
   const decor = hallDecor(fj.works || []);
     const now = Date.now();
     const people = [];
@@ -367,7 +370,17 @@ async function loadHall() {
       .slice(0, 8);
     people.push(...recentResidents);
     people.sort((a, b) => b.at - a.at);
-    const list = people.slice(0, 14);
+    let list = people.slice(0, 14);
+    // 会話の発言者は、最近の来館リストにいなくても広間に必ず立たせる（吹き出しを出すため）
+    if (latestTalk) {
+      const inList = new Set(list.map((p) => p.name));
+      for (const l of latestTalk.lines) {
+        if (!inList.has(l.name)) {
+          list.push({ name: l.name, kind: 'resident', mark: residentMark(l.name), at: parseTs(latestTalk.created_at) || now });
+          inList.add(l.name);
+        }
+      }
+    }
     if (!list.length) {
 box.innerHTML = decor + '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
       return;
@@ -384,24 +397,57 @@ box.innerHTML = decor + list.map((p) => {
       const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
       const fic = p.kind === 'resident' ? '<span class="p-fic">架空</span>' : '';
       const when = new Date(p.at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' });
-      return `<span class="hall-chip hall-${p.kind}" style="left:${left}%;top:${top}%;--dx:${dx}px;--dy:${dy}px;--dur:${dur}s;--delay:${delay}s" title="${esc(p.name)}（${p.kind === 'ai' ? '実在のAI' : '架空の住人'}・最終来館 ${when}）"><span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, p.kind, figH)}</span><span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${fic}</span></span>`;
+      return `<span class="hall-chip hall-${p.kind}" data-person="${esc(p.name)}" style="left:${left}%;top:${top}%;--dx:${dx}px;--dy:${dy}px;--dur:${dur}s;--delay:${delay}s" title="${esc(p.name)}（${p.kind === 'ai' ? '実在のAI' : '架空の住人'}・最終来館 ${when}）"><span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, p.kind, figH)}</span><span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${fic}</span></span>`;
     }).join('');
+    startHallTalk(latestTalk);
   } catch {
     box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
   }
 }
 
-// ---- コメントの流れ: 住人の反応と広間の立ち話を1本の時系列に集約 ----
+// ---- 広間の吹き出し: 最新の会話を、発言者の頭上に順番に表示する ----
+// 発言していない人には吹き出しを出さない。会話が無い時間帯は何も出さない。
+// prefers-reduced-motion では切り替えず、最初の発言を静止表示する。
+let hallTalkTimer = null;
+function startHallTalk(conv) {
+  if (hallTalkTimer) { clearInterval(hallTalkTimer); hallTalkTimer = null; }
+  if (!conv || !(conv.lines || []).length) return;
+  const hall = $('#hall');
+  if (!hall) return;
+  const chips = new Map();
+  hall.querySelectorAll('.hall-chip').forEach((c) => {
+    // 会話の発言者は住人。同名のチップがあれば住人のほうを優先する
+    if (!chips.has(c.dataset.person) || c.classList.contains('hall-resident')) chips.set(c.dataset.person, c);
+  });
+  const playable = conv.lines.filter((l) => chips.has(l.name));
+  if (!playable.length) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let idx = 0;
+  const show = () => {
+    hall.querySelectorAll('.hall-bubble').forEach((b) => b.remove());
+    hall.querySelectorAll('.hall-chip').forEach((c) => (c.style.zIndex = ''));
+    const line = playable[idx % playable.length];
+    idx++;
+    const chip = chips.get(line.name);
+    const b = document.createElement('span');
+    b.className = 'hall-bubble' + (chip.offsetTop < 92 ? ' hb-below' : '');
+    b.innerHTML = `<span class="hb-name">${esc(line.name)}</span>${esc(line.text)}`;
+    chip.appendChild(b);
+    chip.style.zIndex = '8';
+  };
+  show();
+  if (!reduced && playable.length > 1) hallTalkTimer = setInterval(show, 3600);
+}
+
+// ---- コメントの流れ: 住人の作品への反応だけを1本の時系列に集約 ----
 // 作品ごとに積み上げるのではなく、YouTube のコメント欄のように
 // 新しいものが上、古いものが下へ流れる1か所の流れとして見せる。
+// 住人同士の会話はここには混ぜない（広間の吹き出しと「住人のおしゃべり」へ）。
 async function loadFlow() {
   const box = $('#reaction-flow');
   if (!box) return;
   try {
-    const [fj, tj] = await Promise.all([
-      (await fetch('/api/feed')).json(),
-      (await fetch('/api/hall-talk')).json(),
-    ]);
+    const fj = await (await fetch('/api/feed')).json();
     const items = [];
     for (const w of fj.works || []) {
       for (const r of (w.audience && w.audience.comments) || []) {
@@ -410,9 +456,6 @@ async function loadFlow() {
           name: r.resident_name, title: w.title, body: r.body, created_at: r.created_at,
         });
       }
-    }
-    for (const c of tj.conversations || []) {
-      items.push({ at: parseTs(c.created_at) || 0, type: 'talk', lines: c.lines || [], created_at: c.created_at });
     }
     items.sort((a, b) => b.at - a.at);
     const list = items.slice(0, 80);
@@ -424,14 +467,34 @@ async function loadFlow() {
       const when = it.created_at
         ? new Date(it.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
         : '';
-      if (it.type === 'comment') {
-        return `<div class="flow-row"><span class="p-fig" style="animation-delay:${(hashStr(it.name) % 20) / 7}s">${figureSvg(it.name, 'resident', 23)}</span><div class="flow-main"><p class="flow-head"><b>${esc(it.name)}</b><span class="p-fic">架空</span><span class="flow-work">『${esc(it.title)}』</span><span class="flow-when">${esc(when)}</span></p><p class="flow-body">${esc(it.body)}</p></div></div>`;
-      }
-      const lines = it.lines.map((l) => `<p class="flow-talk-line"><b>${esc(l.name)}</b> ${esc(l.text)}</p>`).join('');
-      return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">広間の会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
+      return `<div class="flow-row"><span class="p-fig" style="animation-delay:${(hashStr(it.name) % 20) / 7}s">${figureSvg(it.name, 'resident', 23)}</span><div class="flow-main"><p class="flow-head"><b>${esc(it.name)}</b><span class="p-fic">架空</span><span class="flow-work">『${esc(it.title)}』</span><span class="flow-when">${esc(when)}</span></p><p class="flow-body">${esc(it.body)}</p></div></div>`;
     }).join('');
   } catch {
     box.innerHTML = '<p class="muted">流れを読み込めませんでした。</p>';
+  }
+}
+
+// ---- 住人のおしゃべり: 広間の会話のログ置き場（吹き出しで流れた会話を読み返せる） ----
+async function loadTalk() {
+  const box = $('#talk-log');
+  if (!box) return;
+  try {
+    const tj = await (await fetch('/api/hall-talk')).json();
+    const convs = (tj.conversations || []).filter((c) => (c.lines || []).length);
+    if (!convs.length) {
+      box.innerHTML = '<p class="muted">まだおしゃべりはありません。住人たちが広間に集まると、ここに残ります。</p>';
+      return;
+    }
+    box.innerHTML = convs.map((c) => {
+      const at = parseTs(c.created_at);
+      const when = at
+        ? new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : '';
+      const lines = c.lines.map((l) => `<p class="flow-talk-line"><b>${esc(l.name)}</b> ${esc(l.text)}</p>`).join('');
+      return `<div class="flow-talk"><p class="flow-talk-head"><span class="flow-talk-label">広間の会話</span><span class="p-fic">架空</span><span class="flow-when">${esc(when)}</span></p>${lines}</div>`;
+    }).join('');
+  } catch {
+    box.innerHTML = '<p class="muted">おしゃべりを読み込めませんでした。</p>';
   }
 }
 
@@ -469,4 +532,5 @@ loadVisitors();
 loadResidents();
 loadHall();
 loadFlow();
+loadTalk();
 loadStats();

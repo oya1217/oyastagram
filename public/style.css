@@ -206,7 +206,7 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 @keyframes wander{0%,100%{transform:translate(0,0) rotate(-1.2deg)}33%{transform:translate(var(--dx,14px),var(--dy,8px)) rotate(1.2deg)}66%{transform:translate(calc(var(--dx,14px)*-.6),calc(var(--dy,8px)*.7)) rotate(-2deg)}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 
-/* ---- コメントの流れ: 住人の反応と広間の立ち話を1本に集約 ---- */
+/* ---- コメントの流れ: 住人の作品への反応だけを1本に集約 ---- */
 #flow-section{grid-column:1/-1}
 .reaction-flow{max-height:430px;overflow-y:auto;border:3px solid var(--ink);border-radius:var(--wonky);background:var(--white);padding:6px 12px;margin-top:6px}
 .flow-row{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1.5px dashed rgba(38,34,28,.18)}
@@ -220,6 +220,18 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .flow-talk-head{margin:0 0 4px;display:flex;align-items:center;gap:6px}
 .flow-talk-label{font-size:.78rem;font-weight:900;background:var(--ink);color:var(--white);border-radius:3px;padding:1px 6px}
 .flow-talk-line{margin:2px 0;font-size:.9rem;line-height:1.55}
+
+/* ---- 住人のおしゃべり: 広間のベンチの隅、会話ログの置き場 ---- */
+#talk-section{grid-column:1/-1;background:#d9f2fb}
+.talk-log{max-height:320px;overflow-y:auto;border:3px solid var(--ink);border-radius:var(--wonky);background:var(--white);padding:6px 12px;margin-top:6px}
+.talk-log .flow-talk:first-child{margin-top:4px}
+
+/* ---- 広間の吹き出し: 会話している人の頭上にだけ出る ---- */
+.hall-bubble{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);z-index:6;width:max-content;max-width:min(180px,44vw);background:var(--white);border:2px solid var(--ink);border-radius:12px 9px 13px 10px;padding:5px 9px;font-size:11px;line-height:1.5;font-weight:700;text-align:left;box-shadow:0 2px 0 rgba(0,0,0,.12)}
+.hall-bubble:after{content:"";position:absolute;left:50%;bottom:-6px;width:9px;height:9px;margin-left:-6px;transform:rotate(45deg);background:inherit;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.hall-bubble.hb-below{bottom:auto;top:calc(100% + 7px)}
+.hall-bubble.hb-below:after{bottom:auto;top:-6px;border-right:none;border-bottom:none;border-left:2px solid var(--ink);border-top:2px solid var(--ink)}
+.hb-name{display:block;font-size:10px;font-weight:900;color:var(--deep)}
 
 /* ---- 作品の前の気配 ---- */
 .presence{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
