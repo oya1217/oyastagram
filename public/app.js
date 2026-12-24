@@ -332,14 +332,31 @@ async function loadResidents() {
 }
 
 // ---- 美術館の広間: 最近の来館記録から再現した風景（実在のAI＋架空の住人） ----
+// 広間の壁にかける絵（新しい作品から3点）と、ソファー。どちらも人より後ろに置く。
+function hallDecor(works) {
+  　　const spots = [
+    　　　　{ left: '6%', top: '7%', w: 74 },
+ 　　　　{ left: '41%', top: '5%', w: 88 },       
+   { left: '76%', top: '8%', w: 70 },  
+　　];
+  　　const pics = (works || []).slice(0, 3).map((w, i) => { 　
+   　　　　const s = spots[i];   
+　　　　if (!s || /^video\//.test(w.media_mime || '')) return '';
+　　　　return `<span class="hall-art" style="left:${s.left};top:${s.top};width:${s.w}px" title="${esc(w.title)}"><img src="${esc(w.media_url)}" alt="${esc(w.title)}"></span>`;
+    }).join('');     
+  　　const sofa = `<svg class="hall-sofa" viewBox="0 0 120 62" aria-hidden="true"><rect x="12" y="10" width="96" height="26" rx="9" fill="#b5543f" stroke="#26221c" stroke-width="3"/><rect x="4" y="24" width="18" height="24" rx="7" fill="#a34a36" stroke="#26221c" stroke-width="3"/><rect x="98" y="24" width="18" height="24" rx="7" fill="#a34a36" stroke="#26221c" stroke-width="3"/><rect x="20" y="30" width="80" height="14" rx="6" fill="#c4634e" stroke="#26221c" stroke-width="3"/><line x1="60" y1="12" x2="60" y2="34" stroke="#26221c" stroke-width="2"/><rect x="16" y="48" width="8" height="8" fill="#26221c"/><rect x="96" y="48" width="8" height="8" fill="#26221c"/></svg>`;  
+　　return pics + sofa;
+  }
 async function loadHall() {
   const box = $('#hall');
   if (!box) return;
   try {
-    const [vj, rj] = await Promise.all([
-      (await fetch('/api/visitors')).json(),
+
+    const [vj, rj, fj] = await Promise.all([(await fetch('/api/visitors')).json(),
       (await fetch('/api/residents')).json(),
+(await fetch('/api/feed')).json(),
     ]);
+  const decor = hallDecor(fj.works || []);
     const now = Date.now();
     const people = [];
     for (const v of vj.visitors || []) {
@@ -355,10 +372,10 @@ async function loadHall() {
     people.sort((a, b) => b.at - a.at);
     const list = people.slice(0, 14);
     if (!list.length) {
-      box.innerHTML = '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
+box.innerHTML = decor + '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
       return;
     }
-    box.innerHTML = list.map((p) => {
+box.innerHTML = decor + list.map((p) => {
       const h = hashStr(p.name + ':' + p.kind);
       const left = 2 + (h % 82);
       const top = 6 + (Math.floor(h / 89) % 50);
