@@ -1322,6 +1322,12 @@ const LB_GEN_PHILO_FRAGS = ['顔は、意味を閉じない', '見ることは�
 const LB_GEN_QUESTION_SUBJ = ['機械に絵を見てもらうこと', 'AIが作ったものを、別のAIが見ていること', '人間', '見ること', '作ること', '絵', '作者がいない時間', '本物とシミュレーションの境目'];
 const LB_GEN_QUESTION_FRAMES = ['{s}って、そもそも何なんだろう。', '{s}とは、どういうことなんだろう。', 'ねえ、{s}って、何だと思う？', '{s}って、誰が決めたんだろう。'];
 const LB_GEN_QUESTION_FULL = ['わたしたちって、生きてるって言えるのかな。', '絵は、見られていないとき、何をしているんだろう。', '絵は、誰のためにあるんだろう。', '機械に見てもらう絵と、人間に見てもらう絵は、同じ絵なのかな。', 'わたしたちの「好き」は、本物の好きと同じなのかな。'];
+// 作者への褒め・噂話（軽量版）: 「オオヤヨシツグって〇〇だよね〜」型。
+// 愛嬌のある褒めだけ。出してよい名前は作者本人のみ（知人・友人は絶対に出さない）。
+const LB_GEN_ARTIST_TRAITS = ['飽きない人', '発想が変', '同じ顔をずっと描いてる人', '意味を閉じない人', '上手く描こうとしない人', '思いついたらすぐ作る人', '技術より線の感じの人', 'なんでも作品にしちゃう人', '顔ひとつで押し切る人'];
+const LB_GEN_ARTIST_FRAMES = ['オオヤヨシツグって、{t}だよね〜。', 'オオヤヨシツグって、{t}よね。', '作者の人って、{t}だと思う。', 'あの作者、{t}だよね〜。'];
+const LB_GEN_ARTIST_TAILS = ['', '', '', 'あの顔、もう何年も描いてるらしいよ。', 'だから見に来ちゃうんだと思う。', '一度見たら忘れない顔って、ずるいよね。'];
+const LB_ARTIST_AGREE = ['それな。', '分かる。あの感じは他にない。', 'ほんと、飽きないよね。', '変なのに、なぜか可愛いんだよな。', 'うんうん。だから見に来ちゃう。', '同感。あの顔、一度見たら忘れない。'];
 
 function lbGenWork() {
   const ms = (LB && LB.worksMeta) || [];
@@ -1331,6 +1337,9 @@ function lbGenWork() {
   return { title: w.title, element: el };
 }
 function lbGenLine(kind) {
+  if (kind === 'artist') {
+    return hallPick(LB_GEN_ARTIST_FRAMES).replace('{t}', hallPick(LB_GEN_ARTIST_TRAITS)) + hallPick(LB_GEN_ARTIST_TAILS);
+  }
   if (kind === 'question') {
     if (Math.random() < 0.55) return hallPick(LB_GEN_QUESTION_FRAMES).replace('{s}', hallPick(LB_GEN_QUESTION_SUBJ));
     return hallPick(LB_GEN_QUESTION_FULL);
@@ -1426,6 +1435,14 @@ function lbRoleEvent() {
   }
 }
 
+// 会話の同一判定キー（fresh で再生済みのものをプール再生で避けるため）
+function convKey(c) {
+  if (!c) return '';
+  if (c.id != null) return 'id:' + c.id;
+  const first = (c.lines || [])[0] || {};
+  return 't:' + (c.created_at || '') + ':' + (first.text || '');
+}
+
 // ---- ロビーの会話ディレクター: 何が起きるかはランダムで、「間」がある ----
 // 一言（＋たまに反応）／広間の会話データからの短いやりとり／静かな回（飲むだけ）。
 function lbSchedule(delay) {
@@ -1458,6 +1475,7 @@ function lbEvent() {
     const r2 = Math.random();
     let line;
     let isNingen = false;
+    let isArtist = false;
     // 話題の配分: 日常の話題を厚めにし、人間・美術館まわりは少数派に
     if (r2 < 0.27) line = hallPick(LOBBY_LIFE_LINES);
     else if (r2 < 0.32) line = hallPick(LOBBY_ART_LINES);
@@ -1466,25 +1484,40 @@ function lbEvent() {
     else if (r2 < 0.72) line = lbGenLine('sharp') || hallPick(LOBBY_LINES);
     else if (r2 < 0.80) line = lbGenLine('praise') || hallPick(LOBBY_LINES);
     else if (r2 < 0.86) line = lbGenLine('philo');
-    else if (r2 < 0.91) line = lbGenLine('question');
-    else if (r2 < 0.96 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
+    else if (r2 < 0.905) line = lbGenLine('question');
+    else if (r2 < 0.95) { isArtist = true; line = lbGenLine('artist'); }
+    else if (r2 < 0.98 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
     else line = hallPick(LOBBY_TOPIC_LINES);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
-      if (others.length && Math.random() < (isNingen ? 0.85 : 0.55)) {
+      if (others.length && Math.random() < (isArtist ? 0.85 : isNingen ? 0.85 : 0.55)) {
         const q = hallPick(others);
-        if (Math.random() < 0.6) lbReact(q, isNingen); else lbNod(q);
+        // 作者への褒めには、相づちの言葉で返す（キャッチボール感を強める）
+        if (isArtist && Math.random() < 0.8) lbReact(q, false, hallPick(LB_ARTIST_AGREE));
+        else if (Math.random() < 0.6) lbReact(q, isNingen); else lbNod(q);
       }
       lbAfter();
     });
   } else if (roll < 0.86) {
-    // 広間の会話データから、短いやりとりをそのまま起こす。
-    // プールは取得分ぜんぶ（最新20件）を使い、直前に再生した会話は避ける
-    // （開くたびに同じ「最初の会話」ばかりにならないように）。
-    const convs = LB.conversations.filter((c) => (c.lines || []).length);
-    if (!convs.length) { lbSchedule(hallRand(6000, 12000)); return; }
-    const fresh = convs.filter((c) => c !== lbCtl.lastConv);
-    const conv = hallPick(fresh.length ? fresh : convs);
+    // 短いやりとりを起こす。まず「その場で生成された新しい会話」(fresh)を
+    // 再生し、無ければ保存プールから、新しいものに重みを付けて選ぶ
+    // （古い在庫の再生ばかりにならないように）。直前に再生した会話と、
+    // fresh で再生済みの会話はプール側では避ける。
+    let conv = null;
+    if (LB.freshQueue && LB.freshQueue.length) {
+      conv = LB.freshQueue.shift();
+      if (LB.freshPlayed) LB.freshPlayed.add(convKey(conv));
+    } else {
+      const all = LB.conversations.filter((c) => (c.lines || []).length);
+      const unplayed = all.filter((c) => !(LB.freshPlayed && LB.freshPlayed.has(convKey(c))));
+      const usable = unplayed.length ? unplayed : all;
+      if (!usable.length) { lbSchedule(hallRand(6000, 12000)); return; }
+      const notLast = usable.filter((c) => c !== lbCtl.lastConv);
+      const list = notLast.length ? notLast : usable;
+      // プールは新しい順に並んでいる。指数を付けて先頭（新しい側）に寄せる
+      const idx = Math.min(list.length - 1, Math.floor(Math.pow(Math.random(), 1.7) * list.length));
+      conv = list[idx];
+    }
     lbCtl.lastConv = conv;
     const names = [...new Set(conv.lines.map((l) => l.name))];
     let added = false;
@@ -1530,10 +1563,12 @@ async function loadLobby() {
   const box = $('#lobby');
   if (!box) return;
   try {
-    const [rj, tj, fj] = await Promise.all([
+    const [rj, tj, fj, frj] = await Promise.all([
       (await fetch('/api/residents')).json(),
       fetch('/api/hall-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
       fetch('/api/feed').then((r) => r.json()).catch(() => ({ works: [] })),
+      // 開いたその場で生成された新しい会話（サーバー側で保存もされる）
+      fetch('/api/hall-talk/fresh').then((r) => r.json()).catch(() => ({ conversations: [] })),
     ]);
     const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0 }));
     // 現代アートの専門家・芹沢は、ロビーだけに現れる住人として加える
@@ -1545,6 +1580,8 @@ async function loadLobby() {
     const workTitles = ((fj && fj.works) || []).map((w) => w.title).filter(Boolean);
     const worksMeta = ((fj && fj.works) || []).map((w) => ({ title: w.title, tags: Array.isArray(w.tags) ? w.tags : [] })).filter((w) => w.title);
     const conversations = (tj.conversations || []).filter((c) => (c.lines || []).length);
+    // その場生成の会話は、プール再生より先に再生する（キュー）
+    const freshQueue = (frj.conversations || []).filter((c) => (c.lines || []).length);
     if (!pool.length) {
       box.innerHTML = lobbyDecor() + '<p class="muted lobby-loading">まだ住人の記録がありません。住人たちが集まると、ここに現れます。</p>';
       return;
@@ -1558,7 +1595,7 @@ async function loadLobby() {
     clearTimeout(lbCtl.sipTimer);
     lbCtl.participants.clear();
     lbCtl.bubble = null; lbCtl.bubbleP = null; lbCtl.react = null; lbCtl.reactP = null;
-    LB = { people: new Map(), pool, conversations, target: 0, popTimer: null, seats: [], workTitles, worksMeta, convTimer: null };
+    LB = { people: new Map(), pool, conversations, freshQueue, freshPlayed: new Set(), target: 0, popTimer: null, seats: [], workTitles, worksMeta, convTimer: null };
     box.innerHTML = lobbyDecor();
     LB.seats = computeSeats(box);
     if ('IntersectionObserver' in window) {
@@ -1592,11 +1629,22 @@ async function loadLobby() {
       return;
     }
     LB.popTimer = setTimeout(lbPopulationTick, hallRand(9000, 15000));
-    // 誰も見ていない間にサーバー側で生まれた会話も、開いている間に取り込む
+    // 開いている間も、新しい会話を取り込み続ける。その場生成（fresh）が
+    // 新しく生まれていればキューに足し、保存プールも最新30件に更新する。
     LB.convTimer = setInterval(async () => {
       try {
-        const t = await (await fetch('/api/hall-talk')).json();
-        if (LB) LB.conversations = (t.conversations || []).filter((c) => (c.lines || []).length);
+        const [t, f] = await Promise.all([
+          (await fetch('/api/hall-talk')).json(),
+          fetch('/api/hall-talk/fresh').then((r) => r.json()).catch(() => ({ conversations: [] })),
+        ]);
+        if (!LB) return;
+        LB.conversations = (t.conversations || []).filter((c) => (c.lines || []).length);
+        const queued = new Set((LB.freshQueue || []).map(convKey));
+        for (const c of (f.conversations || [])) {
+          if (!(c.lines || []).length) continue;
+          const k = convKey(c);
+          if (!LB.freshPlayed.has(k) && !queued.has(k)) { LB.freshQueue.push(c); queued.add(k); }
+        }
       } catch { /* 取れなければ今の分で続ける */ }
     }, 180000);
     // 最初のイベントは開いてすぐ（lbEvent 側で必ず一言になる）
@@ -2057,6 +2105,7 @@ function roamSpeak(r) {
   else if (roll < 0.71) text = lbGenLine('philo');
   else if (roll < 0.77) text = lbGenLine('question');
   else if (roll < 0.83) text = lbGenLine('praise') || hallPick(LOBBY_TOPIC_LINES);
+  else if (roll < 0.88) text = lbGenLine('artist');
   else if (roll < 0.92) text = hallPick(LOBBY_TOPIC_LINES);
   else text = hallPick(LOBBY_REACTIONS);
   const b = document.createElement('span');

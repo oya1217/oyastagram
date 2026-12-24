@@ -19,7 +19,7 @@ const store = require('./lib/store');
 const { parseResident } = store;
 const { generateAudience } = require('./lib/audience');
 const { identifyAi, recordVisit, visitorsData } = require('./lib/visitors');
-const { pokeResidentLife } = require('./lib/resident_life');
+const { pokeResidentLife, generateFreshConversations } = require('./lib/resident_life');
 const { isFishingLines } = require('./lib/hall_talk');
 
 const PORT = process.env.PORT || 3000;
@@ -67,6 +67,12 @@ function isOwner(req) {
   const h = req.headers['x-owner-token'] || (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
   return h && h === OWNER_TOKEN;
 }
+
+// その場生成の会話（/api/hall-talk/fresh）の共有キャッシュ。
+// 生成バッチはサーバー全体で最大3分に1回まで（DBへの書き込みを抑える）。
+const FRESH_TALK_INTERVAL_MS = 3 * 60 * 1000;
+let freshTalkCache = { at: 0, conversations: [] };
+let freshTalkGenerating = false;
 
 // 鑑賞POSTの簡易レート制限（IPごとに1時間20件まで）
 const rateMap = new Map();
@@ -307,10 +313,36 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
-      // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く
+      // 釣り場のラリーは別枠（/api/fishing-talk）なので、ここでは除く。
+      // 再生プールは最新の30件まで（古い在庫が支配的にならないように）。
       const conversations = (await store.listConversations(30))
         .filter((c) => !isFishingLines(c.lines));
       return sendJson(res, 200, { conversations });
+    }
+    if (req.method === 'GET' && p === '/api/hall-talk/fresh') {
+      pokeResidentLife();
+      // 閲覧のたびに、その場で作った新しい会話を返す（保存もされる）。
+      // サーバー全体で共有キャッシュを持ち、生成は最大でも
+      // FRESH_TALK_INTERVAL_MS に1バッチ（3件）まで。間隔内は前回分を返す。
+      const now = Date.now();
+      let generated = false;
+      if (!freshTalkGenerating && now - freshTalkCache.at >= FRESH_TALK_INTERVAL_MS) {
+        freshTalkGenerating = true;
+        try {
+          const convs = await generateFreshConversations(3);
+          if (convs.length) {
+            freshTalkCache = { at: now, conversations: convs };
+            generated = true;
+          } else {
+            freshTalkCache.at = now; // 空でも間隔は空ける（連続試行を防ぐ）
+          }
+        } catch (e) {
+          console.error('その場生成の会話に失敗しました:', e && e.message || e);
+        } finally {
+          freshTalkGenerating = false;
+        }
+      }
+      return sendJson(res, 200, { conversations: freshTalkCache.conversations, generated });
     }
     if (req.method === 'GET' && p === '/api/fishing-talk') {
       pokeResidentLife();
