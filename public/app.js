@@ -457,7 +457,13 @@ async function loadResidents() {
   $('#residents').innerHTML = j.residents.map((r) => {
     const st = r.status === '常連' ? '<span class="st-regular">常連</span>'
       : r.status === '離れ気味' ? '<span class="st-drift">離れ気味</span>' : esc(r.status);
-    return `<span class="resident">${esc(r.name)}（${esc(r.country)}・${r.age}歳・${esc(r.occupation)}） ${st}</span>`;
+    // 好みの小さなメモ（好きな作品・好きな場所）。サーバー側の affinity から
+    const aff = r.affinity || {};
+    const notes = [];
+    if (Array.isArray(aff.favorites) && aff.favorites.length) notes.push(`『${aff.favorites[0]}』好き`);
+    if (aff.place) notes.push(aff.place);
+    const note = notes.length ? ` <span class="resident-note">${esc(notes.join('・'))}</span>` : '';
+    return `<span class="resident">${esc(r.name)}（${esc(r.country)}・${r.age}歳・${esc(r.occupation)}） ${st}${note}</span>`;
   }).join('');
 }
 
@@ -1218,7 +1224,12 @@ function lbPopulationTick() {
     const residents = [...LB.people.values()].filter((p) => !p.leaving);
     if (residents.length < LB.target) {
       const cand = LB.pool.filter((x) => !LB.people.has(x.name));
-      if (cand.length) lbAddResident(hallPick(cand).name, { walkIn: true });
+      if (cand.length) {
+        // ロビー好きの住人は、ロビーに現れやすい
+        const lovers = cand.filter((x) => x.lobby);
+        const chosen = (lovers.length && Math.random() < 0.6) ? hallPick(lovers) : hallPick(cand);
+        lbAddResident(chosen.name, { walkIn: true });
+      }
     } else if (residents.length > LB.target) {
       const removable = residents.filter((p) => !lbCtl.participants.has(p.name) && (!lbCtl.bubbleP || lbCtl.bubbleP.name !== p.name));
       if (removable.length) {
@@ -1785,7 +1796,7 @@ async function loadLobby() {
       // 開いたその場で生成された新しい会話（サーバー側で保存もされる）
       fetch('/api/hall-talk/fresh').then((r) => r.json()).catch(() => ({ conversations: [] })),
     ]);
-    const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0 }));
+    const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0, lobby: !!(r.affinity && r.affinity.place === 'ロビー好き') }));
     // 現代アートの専門家・芹沢は、ロビーだけに現れる住人として加える
     if (!pool.some((r) => r.name === LB_EXPERT_NAME)) pool.push({ name: LB_EXPERT_NAME, at: Date.now(), expert: true, roleTag: '専門家' });
     // 役割のある住人（哲学者・詩人など）も、ロビーだけの住人として加える
@@ -2057,7 +2068,11 @@ function fsPopTick() {
   const active = [...FS.people.values()].filter((p) => !p.leaving);
   if (active.length < FS.target) {
     const cand = FS.pool.filter((n) => !FS.people.has(n));
-    if (cand.length) fsAddFisher(hallPick(cand));
+    if (cand.length) {
+      // 釣り場好きの住人は、席に座りやすい
+      const lovers = cand.filter((n) => FS.fishLovers && FS.fishLovers.has(n));
+      fsAddFisher((lovers.length && Math.random() < 0.6) ? hallPick(lovers) : hallPick(cand));
+    }
   } else if (active.length > FS.target) {
     const removable = active.filter((p) => !fsCtl.participants.has(p.name) && fsCtl.bubbleP !== p);
     if (removable.length) fsRemoveFisher(hallPick(removable));
@@ -2126,6 +2141,8 @@ async function loadFishing() {
       fetch('/api/fishing-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
     ]);
     const pool = (rj.residents || []).map((r) => r.name).filter(Boolean);
+    // 釣り場好きの住人（サーバー側の affinity から）。席に座りやすい
+    const fishLovers = new Set((rj.residents || []).filter((r) => r.affinity && r.affinity.place === '釣り場好き').map((r) => r.name));
     const rallies = (fj.conversations || []).filter((c) => (c.lines || []).length);
     if (!pool.length) {
       box.innerHTML = '<p class="muted pond-loading">まだ住人の記録がありません。住人たちが集まると、ここに現れます。</p>';
@@ -2141,7 +2158,7 @@ async function loadFishing() {
     fsCtl.playing = false;
     fsCtl.participants.clear();
     fsCtl.bubble = null; fsCtl.bubbleP = null; fsCtl.lastRally = null;
-    FS = { people: new Map(), pool, rallies, target: 0, popTimer: null, waterTimer: null, inView: false, refreshTimer: null };
+    FS = { people: new Map(), pool, fishLovers, rallies, target: 0, popTimer: null, waterTimer: null, inView: false, refreshTimer: null };
     box.innerHTML = pondDecor();
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((es) => { if (FS) FS.inView = es[0].isIntersecting; }, { threshold: 0.04 }).observe(box);
@@ -2152,7 +2169,10 @@ async function loadFishing() {
     const latest = rallies[0];
     const speakers = latest ? [...new Set(latest.lines.map((l) => l.name))] : [];
     for (const n of speakers) fsAddFisher(n);
-    const rest = [...pool].sort(() => Math.random() - 0.5);
+    // 残りの席は、釣り場好きの住人から先に埋める（中身はシャッフル）
+    const loverRest = pool.filter((n) => fishLovers.has(n)).sort(() => Math.random() - 0.5);
+    const otherRest = pool.filter((n) => !fishLovers.has(n)).sort(() => Math.random() - 0.5);
+    const rest = [...loverRest, ...otherRest];
     for (const n of rest) {
       if (FS.people.size >= Math.max(FS.target, speakers.length)) break;
       fsAddFisher(n);

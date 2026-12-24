@@ -171,6 +171,7 @@ label{display:block;font-weight:700}
 .resident:nth-child(3n+2){background:#fff3b4;transform:rotate(.3deg)}
 .resident:nth-child(3n){background:#b8e6d0;transform:rotate(-.4deg)}
 .st-regular{color:#a32222;font-weight:900}.st-drift{color:var(--soft)}
+.resident-note{font-size:11px;color:var(--soft)}
 #f-preview img,#f-preview video{max-width:100%;max-height:400px;border:var(--outline)}
 /* ---- 作者用: 投稿フォームとログインをすっきりと ---- */
 #post-form{display:grid;gap:16px;max-width:560px}
@@ -202,8 +203,8 @@ details.fold[open]>.fold-summary::after{content:"▾"}
 .word-fold{margin-top:18px;border-top:2px dashed var(--soft);padding-top:10px}
 .word-line{cursor:pointer;list-style:none;font-size:14px;font-weight:700;color:var(--soft)}
 .word-line::-webkit-details-marker{display:none}
-.word-line::after{content:"▸";margin-left:8px;font-weight:900}
-.word-fold[open ]>.word-line::after{content:"▾"}
+.word-line::after{content:"意味 ▸";margin-left:10px;font-size:12px;font-weight:700;color:var(--soft);border-bottom:1.5px dotted var(--soft)}
+.word-fold[open ]>.word-line::after{content:"意味 ▾"}
 .word-fold #word{margin-top:8px}
 .word-meta{margin:6px 0 0}
 /* 作者ログインはフッターの中に小さく置く */

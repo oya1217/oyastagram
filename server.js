@@ -20,6 +20,7 @@ const { parseResident } = store;
 const { generateAudience } = require('./lib/audience');
 const { identifyAi, recordVisit, visitorsData, isBotUserAgent, recordHumanVisit, humanVisitCounts } = require('./lib/visitors');
 const { pokeResidentLife, generateFreshConversations } = require('./lib/resident_life');
+const { affinityFor } = require('./lib/affinity');
 const { isFishingLines } = require('./lib/hall_talk');
 const { isEventLines, listEvents } = require('./lib/events');
 const { getWeather, getLastError } = require('./lib/weather');
@@ -491,8 +492,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/visits') { return sendJson(res, 200, await humanVisitCounts()); }
     if (req.method === 'GET' && p === '/api/residents') {
       pokeResidentLife();
-      const residents = (await store.listResidentsRaw()).map(parseResident);
-      
+      const works = await store.listWorks();
+      const residents = (await store.listResidentsRaw()).map(parseResident).map((r) => {
+        // 好みの小さなメモ（名簿の表示と、ロビー／釣り場の顔ぶれの偏り用）
+        const a = affinityFor(r, works);
+        return { ...r, affinity: { favorites: a.favoriteTitles, place: a.place } };
+      });
       return sendJson(res, 200, { residents });
     }
 
