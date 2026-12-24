@@ -139,6 +139,16 @@ label{display:block;font-weight:700}
 .resident:nth-child(3n){background:#b8e6d0;transform:rotate(-.4deg)}
 .st-regular{color:#a32222;font-weight:900}.st-drift{color:var(--soft)}
 #f-preview img,#f-preview video{max-width:100%;max-height:400px;border:var(--outline)}
+/* ---- 作者用: 投稿フォームとログインをすっきりと ---- */
+#post-form{display:grid;gap:16px;max-width:560px}
+#post-form label{font-size:14px}
+#post-form input[type=text],#post-form textarea{margin:6px 0 0}
+#post-form input[type=file]{margin:8px 0 0}
+#post-form #f-preview:empty{display:none}
+.post-actions{display:flex;align-items:center;gap:10px}
+.login-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.login-row input{flex:1 1 220px;margin:0}
+.login-row .muted{font-size:13px}
 .site-footer{text-align:center;background:var(--blue);border-top:4px solid var(--ink);color:var(--white);padding:22px 16px 30px}
 .site-footer p{margin:4px 0;font-size:14px}.site-footer .bye{display:inline-block;color:var(--yellow);font-size:25px;font-weight:900;transform:rotate(-5deg)}
 @media(max-width:850px){
@@ -216,16 +226,8 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 @keyframes wander{0%,100%{transform:translate(0,0) rotate(-1.2deg)}33%{transform:translate(var(--dx,14px),var(--dy,8px)) rotate(1.2deg)}66%{transform:translate(calc(var(--dx,14px)*-.6),calc(var(--dy,8px)*.7)) rotate(-2deg)}}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 
-/* ---- コメントの流れ: 住人の作品への反応だけを1本に集約 ---- */
-#flow-section{grid-column:1/-1}
-.reaction-flow{max-height:430px;overflow-y:auto;border:3px solid var(--ink);border-radius:var(--wonky);background:var(--white);padding:6px 12px;margin-top:6px}
-.flow-row{display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:1.5px dashed rgba(38,34,28,.18)}
-.flow-row:last-child{border-bottom:none}
-.flow-main{flex:1;min-width:0}
-.flow-head{margin:0;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:.85rem}
-.flow-work{color:var(--soft);font-size:.8rem}
+/* ---- 会話ログの見出し（住人のおしゃべりで使う） ---- */
 .flow-when{color:var(--soft);font-size:.72rem;margin-left:auto}
-.flow-body{margin:2px 0 0;font-size:.92rem;line-height:1.55}
 .flow-talk{background:#fdf3d0;border:2px solid var(--ink);border-radius:var(--wonky);padding:7px 10px;margin:9px 0}
 .flow-talk-head{margin:0 0 4px;display:flex;align-items:center;gap:6px}
 .flow-talk-label{font-size:.78rem;font-weight:900;background:var(--ink);color:var(--white);border-radius:3px;padding:1px 6px}

@@ -1473,41 +1473,6 @@ window.addEventListener('resize', () => {
   }
 });
 
-// ---- コメントの流れ: 住人の作品への反応だけを1本の時系列に集約 ----
-// 作品ごとに積み上げるのではなく、YouTube のコメント欄のように
-// 新しいものが上、古いものが下へ流れる1か所の流れとして見せる。
-// 住人同士の会話はここには混ぜない（広間の吹き出しと「住人のおしゃべり」へ）。
-async function loadFlow() {
-  const box = $('#reaction-flow');
-  if (!box) return;
-  try {
-    const fj = await (await fetch('/api/feed')).json();
-    const items = [];
-    for (const w of fj.works || []) {
-      for (const r of (w.audience && w.audience.comments) || []) {
-        items.push({
-          at: parseTs(r.created_at) || 0, type: 'comment',
-          name: r.resident_name, title: w.title, body: r.body, created_at: r.created_at,
-        });
-      }
-    }
-    items.sort((a, b) => b.at - a.at);
-    const list = items.slice(0, 80);
-    if (!list.length) {
-      box.innerHTML = '<p class="muted">まだ反応はありません。住人たちが来館すると、ここに流れ始めます。</p>';
-      return;
-    }
-    box.innerHTML = list.map((it) => {
-      const when = it.created_at
-        ? new Date(it.at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-        : '';
-      return `<div class="flow-row"><span class="p-fig" style="animation-delay:${(hashStr(it.name) % 20) / 7}s">${figureSvg(it.name, 'resident', 23)}</span><div class="flow-main"><p class="flow-head"><b>${esc(it.name)}</b><span class="p-fic">架空</span><span class="flow-work">『${esc(it.title)}』</span><span class="flow-when">${esc(when)}</span></p><p class="flow-body">${esc(it.body)}</p></div></div>`;
-    }).join('');
-  } catch {
-    box.innerHTML = '<p class="muted">流れを読み込めませんでした。</p>';
-  }
-}
-
 // ---- 住人のおしゃべり: ロビーの会話のログ置き場（吹き出しで流れた会話を読み返せる） ----
 // 各セリフは、話している住人の小さな人型＋名前＋吹き出しで、チャットのように並べる。
 // 最新の会話だけ、セリフが1つずつ順番に現れる再生風の演出にする（古い会話は静止表示）。
@@ -1621,7 +1586,7 @@ function roamOnMedia(x, y) {
   return !!el && (el.tagName === 'IMG' || el.tagName === 'VIDEO');
 }
 
-const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'flow-section', 'talk-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
+const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'talk-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
 
 // 次の行き先: 近くの散歩（60%）／どこかのセクションの縁（26%）／縦の長旅（14%）。
 // 画像の上に重なる行き先は最大で素通り用に1回だけ許す。
@@ -1858,7 +1823,6 @@ loadVisitors();
 loadResidents();
 loadHall();
 loadLobby();
-loadFlow();
 loadTalk();
 loadStats();
 startRoam();
