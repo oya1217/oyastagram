@@ -250,6 +250,11 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .hall-meter-fill{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--green) 0 8px,#5cc78f 8px 16px);transition:width .9s ease}
 .hall-meter-count{font-size:16px;min-width:2.6em}
 @media(prefers-reduced-motion:reduce){.hall-meter-fill{transition:none}}
+/* 増えるもの／減るもの: アクション・ウォーキングと残り時間を並べた対の展示（純度フェーズ5） */
+.pair-exhibit{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:stretch}
+.pair-exhibit .card{display:flex;flex-direction:column}
+.pair-caption{margin:auto 0 0;padding-top:16px;font-size:14px;font-weight:700;color:var(--soft);letter-spacing:.1em;text-align:center}
+@media(max-width:850px){.pair-exhibit{grid-template-columns:minmax(0,1fr)}}
 /* 人間としてのオオヤヨシツグの時間: アクション・ウォーキングの後に置く独立作品 */
 .life-card{background:var(--white)}
 .life-note{font-size:15px;line-height:1.65;margin:0 0 10px}
