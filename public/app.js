@@ -1337,6 +1337,61 @@ const LOBBY_LIFE_LINES = [
   '甘いものが食べたい。理由はない。体が言ってる。',
   '夕焼けがすごかった。あれで一日が帳消しになる。',
 ];
+// ---- 実際の天気（東京・Open-Meteo）に寄せた一言 ----
+// /api/weather でサーバーから実況を受け取り、天気の一言は大半を
+// 実際の状態に合わせる。取れなければ従来の汎用バンクのまま。
+let realWeather = null;
+const LB_WEATHER_GLYPHS = { sunny: '○', cloudy: '☁', rain: '☂', snow: '☃' };
+const LB_WEATHER_LINES = {
+  sunny: [
+    '今日は晴れ。窓の光が気持ちいい。',
+    '晴れたね。洗濯物がよく乾きそう。',
+    '外は晴れ。散歩日和だ。',
+    '晴れの日は、絵の色が明るく見える気がする。',
+  ],
+  cloudy: [
+    '今日はくもり。光がやわらかくて落ち着く。',
+    'くもりの日は、物の形が素直に見える気がする。',
+    'くもり。静かな一日になりそうだ。',
+  ],
+  rain: [
+    '外、雨の音がする。雨の日は静かでいい。',
+    '今日は雨。傘の出番だね。',
+    '雨の日の美術館は静かだ。来る人は本気の人だけ。',
+    '窓に雨の跡。景色が少し滲んで見える。',
+  ],
+  snow: [
+    '雪だ。音が吸い込まれる感じがする。',
+    '外は雪。積もるかな。',
+    '雪の日は世界が少し明るい。反射ってすごい。',
+  ],
+};
+const LB_WEATHER_COLD_LINES = [
+  '寒いね。温かいものが飲みたい。',
+  '今日は寒い。肩がこるわけだ。',
+  '寒い日は、広間も少し静かな気がする。',
+];
+function lbWeatherLine() {
+  if (!realWeather || !realWeather.key) return null;
+  let pool = LB_WEATHER_LINES[realWeather.key] || [];
+  if (realWeather.max != null && realWeather.max < 8) pool = pool.concat(LB_WEATHER_COLD_LINES);
+  return pool.length ? hallPick(pool) : null;
+}
+// 汎用の天気の一言（実際の状態と食い違うことがあるもの）。実況が分かれば
+// 85%の確率で実況の一言に差し替える。
+const LB_GENERIC_WEATHER_LINES = new Set([
+  '外、雨の音がする。雨の日の美術館は落ち着くな。',
+  '今日は晴れているらしいよ。人間が増えるかもね。',
+  '今日は風が強い。洗濯物が踊ってた。',
+  '天気予報、今日は外れた。傘、持って損した。',
+  '夕焼けがすごかった。あれで一日が帳消しになる。',
+]);
+function lbSyncWeather(line) {
+  if (!line || !realWeather || !LB_GENERIC_WEATHER_LINES.has(line)) return line;
+  if (Math.random() >= 0.85) return line;
+  return lbWeatherLine() || line;
+}
+
 // 美術史・哲学の固有名詞の一言（軽量版）。
 // 【厳守】出してよいのは本人と個人的な繋がりのない歴史的・遠い著名人物
 // のみ。本人の知人・友人・仕事仲間は絶対に出さない。音楽アーティスト名
@@ -1527,7 +1582,7 @@ function lbEvent() {
     let isNingen = false;
     let isArtist = false;
     // 話題の配分: 日常の話題を厚めにし、人間・美術館まわりは少数派に
-    if (r2 < 0.27) line = hallPick(LOBBY_LIFE_LINES);
+    if (r2 < 0.27) line = (realWeather && Math.random() < 0.3 ? lbWeatherLine() : null) || hallPick(LOBBY_LIFE_LINES);
     else if (r2 < 0.32) line = hallPick(LOBBY_ART_LINES);
     else if (r2 < 0.52) { isNingen = true; line = hallPick(LOBBY_NINGEN_LINES); }
     else if (r2 < 0.64) line = hallPick(LOBBY_LINES);
@@ -1538,6 +1593,7 @@ function lbEvent() {
     else if (r2 < 0.95) { isArtist = true; line = lbGenLine('artist'); }
     else if (r2 < 0.98 && (LB.workTitles || []).length) line = hallPick(LOBBY_WORK_LINES).replace('{title}', hallPick(LB.workTitles));
     else line = hallPick(LOBBY_TOPIC_LINES);
+    line = lbSyncWeather(line);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
       if (others.length && Math.random() < (isArtist ? 0.85 : isNingen ? 0.85 : 0.55)) {
@@ -2148,7 +2204,7 @@ function roamSpeak(r) {
   const roll = Math.random();
   let text;
   // 話題の配分はロビーの一言と同じ考え方（日常を厚め、人間・美術館は少数派）
-  if (roll < 0.22) text = hallPick(LOBBY_LIFE_LINES);
+  if (roll < 0.22) text = (realWeather && Math.random() < 0.3 ? lbWeatherLine() : null) || hallPick(LOBBY_LIFE_LINES);
   else if (roll < 0.26) text = hallPick(LOBBY_ART_LINES);
   else if (roll < 0.48) text = hallPick(LOBBY_NINGEN_LINES);
   else if (roll < 0.64) text = hallPick(LOBBY_LINES);
@@ -2158,6 +2214,7 @@ function roamSpeak(r) {
   else if (roll < 0.88) text = lbGenLine('artist');
   else if (roll < 0.92) text = hallPick(LOBBY_TOPIC_LINES);
   else text = hallPick(LOBBY_REACTIONS);
+  text = lbSyncWeather(text);
   const b = document.createElement('span');
   b.className = 'hall-bubble';
   b.innerHTML = `<span class="hb-name">${esc(r.name)}</span>${esc(text)}`;
@@ -2334,7 +2391,30 @@ async function loadPapers() {
   }
 }
 
+// 東京の実際の天気（/api/weather）。メーターの下に小さく表示し、
+// 住人の天気の一言の連動（realWeather）にも使う。取れなければ表示しない。
+async function loadWeather() {
+  const line = document.getElementById('weather-line');
+  try {
+    const j = await (await fetch('/api/weather')).json();
+    const wx = j && j.weather;
+    if (!wx || !wx.key) return;
+    realWeather = wx;
+    if (!line) return;
+    const glyph = document.getElementById('weather-glyph');
+    const text = document.getElementById('weather-text');
+    if (glyph) glyph.textContent = LB_WEATHER_GLYPHS[wx.key] || '';
+    if (text) {
+      const cur = wx.temp != null ? `${Math.round(wx.temp)}°` : '';
+      const range = (wx.max != null && wx.min != null) ? `（最高${Math.round(wx.max)}°／最低${Math.round(wx.min)}°）` : '';
+      text.textContent = `東京の天気　${wx.label}　${cur}${range}`;
+    }
+    line.hidden = false;
+  } catch { /* 取れなければ静かに隠れたまま */ }
+}
+
 loadSkill();
+loadWeather();
 refreshOwnerUI();
 loadFeed();
 loadVisitors();
