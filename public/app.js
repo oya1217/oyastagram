@@ -348,7 +348,7 @@ function hallDecor(works) {
 const HALL_PHASE_RANGE = { morning: [5, 9], day: [6, 10], evening: [4, 8], night: [2, 6], deep: [1, 4] };
 const hallReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 let H = null; // 広間の状態 { people: Map, pool, conversations, target, popTimer }
-const talkCtl = { participants: new Set(), speaker: null, speakerP: null, bubble: null, timer: null };
+const talkCtl = { participants: new Set(), speaker: null, speakerP: null, bubble: null, timer: null, first: false };
 
 function hallRand(a, b) { return a + Math.random() * (b - a); }
 function hallRandInt(a, b) { return Math.floor(hallRand(a, b + 1)); }
@@ -580,7 +580,12 @@ function startTalk() {
     talkCtl.participants.add(n);
     if (!H.people.has(n)) { addResident(n, { guest: true, walkIn: true }); added = true; }
   }
-  talkCtl.timer = setTimeout(() => playConversation(conv, 0), added ? hallRand(2600, 3800) : hallRand(500, 1200));
+  // 最初の会話だけは、開いてすぐ（1〜3秒ほどで）始まるように間を詰める
+  const first = talkCtl.first;
+  talkCtl.first = false;
+  talkCtl.timer = setTimeout(() => playConversation(conv, 0),
+    added ? (first ? hallRand(1200, 2000) : hallRand(2600, 3800))
+          : (first ? hallRand(300, 700) : hallRand(500, 1200)));
 }
 function playConversation(conv, idx) {
   if (!H) return;
@@ -589,10 +594,10 @@ function playConversation(conv, idx) {
   const p = H.people.get(line.name);
   if (!p || p.leaving) { talkCtl.timer = setTimeout(() => playConversation(conv, idx + 1), 300); return; }
   showBubble(p, line.name, line.text);
-  const dur = Math.min(7500, Math.max(3000, 1900 + String(line.text).length * 70));
+  const dur = Math.min(7500, Math.max(2800, 1800 + String(line.text).length * 60));
   talkCtl.timer = setTimeout(() => {
     clearBubble();
-    talkCtl.timer = setTimeout(() => playConversation(conv, idx + 1), hallRand(350, 850));
+    talkCtl.timer = setTimeout(() => playConversation(conv, idx + 1), hallRand(200, 550));
   }, dur);
 }
 function endTalk() {
@@ -600,8 +605,9 @@ function endTalk() {
   const parts = [...talkCtl.participants];
   // 参加者の印は少し遅れて外す（終わった直後に帰り出さないように）
   setTimeout(() => parts.forEach((n) => talkCtl.participants.delete(n)), 4000);
-  // 間: たいていは長めの静けさ、たまに短い間でもう1つ始まる
-  scheduleTalk(Math.random() < 0.28 ? hallRand(4000, 10000) : hallRand(12000, 34000));
+  // 間: ぽんぽん続くことが多め。でも、たまに少し長めの静けさも残す
+  const r = Math.random();
+  scheduleTalk(r < 0.45 ? hallRand(2500, 6000) : r < 0.88 ? hallRand(6000, 16000) : hallRand(20000, 34000));
 }
 
 async function loadHall() {
@@ -661,7 +667,9 @@ async function loadHall() {
       return;
     }
     H.popTimer = setTimeout(populationTick, hallRand(9000, 16000));
-    scheduleTalk(hallRand(3000, 8000));
+    // 最初の会話は開いてすぐ始める（startTalk 側の間も詰めてある）
+    talkCtl.first = true;
+    scheduleTalk(hallRand(800, 1800));
   } catch {
     box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
   }
@@ -676,7 +684,7 @@ async function loadHall() {
 const LOBBY_PHASE_RANGE = { morning: [2, 5], day: [3, 6], evening: [4, 7], night: [2, 5], deep: [0, 3] };
 let LB = null; // { people: Map, pool, conversations, target, popTimer, seats }
 let lobbyInView = true;
-const lbCtl = { participants: new Set(), bubble: null, bubbleP: null, react: null, reactP: null, timer: null, sipTimer: null };
+const lbCtl = { participants: new Set(), bubble: null, bubbleP: null, react: null, reactP: null, timer: null, sipTimer: null, first: false };
 
 // ロビーの一言バンク（人間への観察と、かるい愚痴。毒のある言い方は入れない）
 const LOBBY_LINES = [
@@ -969,16 +977,19 @@ function lbSchedule(delay) {
   lbCtl.timer = setTimeout(lbEvent, delay);
 }
 function lbAfter() {
-  // 間: たまに短い間でもうひとつ、たいていは長めの静けさ
-  lbSchedule(Math.random() < 0.25 ? hallRand(4000, 9000) : hallRand(9000, 26000));
+  // 間: ぽんぽん続くことが多め。でも、たまに少し長めの静けさも残す
+  const r = Math.random();
+  lbSchedule(r < 0.4 ? hallRand(2500, 6000) : r < 0.9 ? hallRand(5000, 14000) : hallRand(18000, 30000));
 }
 function lbEvent() {
   if (!LB) return;
   if (lbPaused()) { lbCtl.timer = setTimeout(lbEvent, 6000); return; }
   const present = [...LB.people.values()].filter((p) => !p.leaving);
   if (!present.length) { lbSchedule(hallRand(8000, 16000)); return; }
-  const roll = Math.random();
-  if (roll < 0.42) {
+  // 最初のイベントだけは必ず「誰かが喋る」ものにして、開いてすぐ声が聞こえるようにする
+  const roll = lbCtl.first ? 0.1 : Math.random();
+  lbCtl.first = false;
+  if (roll < 0.46) {
     // ぽつりと一言。返事の代わりに、小さな反応やうなずきが返ることがある。
     // 「人間って〇〇だよね〜」型のときは、共感の相づちが返りやすい
     const p = hallPick(present);
@@ -986,13 +997,13 @@ function lbEvent() {
     const line = isNingen ? hallPick(LOBBY_NINGEN_LINES) : hallPick(LOBBY_LINES);
     lbSay(p, line, () => {
       const others = present.filter((q) => q !== p && !q.leaving);
-      if (others.length && Math.random() < (isNingen ? 0.75 : 0.5)) {
+      if (others.length && Math.random() < (isNingen ? 0.85 : 0.65)) {
         const q = hallPick(others);
         if (Math.random() < 0.6) lbReact(q, isNingen); else lbNod(q);
       }
       lbAfter();
     });
-  } else if (roll < 0.78) {
+  } else if (roll < 0.82) {
     // 広間の会話データから、短いやりとりをそのまま起こす
     const convs = LB.conversations.filter((c) => (c.lines || []).length).slice(0, 6);
     if (!convs.length) { lbSchedule(hallRand(6000, 12000)); return; }
@@ -1014,7 +1025,7 @@ function lbEvent() {
 function lbSay(p, text, done) {
   if (!p || !p.el) { if (done) done(); return; }
   lbShowBubble(p, p.name, text);
-  const dur = Math.min(6500, Math.max(2800, 1700 + String(text).length * 65));
+  const dur = Math.min(6500, Math.max(2600, 1600 + String(text).length * 55));
   lbCtl.timer = setTimeout(() => { lbClearBubble(); if (done) done(); }, dur);
 }
 function lbPlayConv(conv, idx) {
@@ -1030,10 +1041,10 @@ function lbPlayConv(conv, idx) {
   const p = LB.people.get(line.name);
   if (!p || p.leaving) { lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), 300); return; }
   lbShowBubble(p, line.name, line.text);
-  const dur = Math.min(7500, Math.max(3000, 1900 + String(line.text).length * 70));
+  const dur = Math.min(7500, Math.max(2800, 1800 + String(line.text).length * 60));
   lbCtl.timer = setTimeout(() => {
     lbClearBubble();
-    lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), hallRand(350, 850));
+    lbCtl.timer = setTimeout(() => lbPlayConv(conv, idx + 1), hallRand(200, 550));
   }, dur);
 }
 
@@ -1063,7 +1074,15 @@ async function loadLobby() {
     box.innerHTML = lobbyDecor();
     LB.seats = computeSeats(box);
     if ('IntersectionObserver' in window) {
-      new IntersectionObserver((es) => { lobbyInView = es[0].isIntersecting; }, { threshold: 0.04 }).observe(box);
+      new IntersectionObserver((es) => {
+        lobbyInView = es[0].isIntersecting;
+        // 最初のイベントがまだ起きていないときだけ、見えたところですぐ始める
+        // （再び見えたときに毎回すぐ喋らせることはしない）
+        if (lobbyInView && lbCtl.first && !hallReduced) {
+          clearTimeout(lbCtl.timer);
+          lbCtl.timer = setTimeout(lbEvent, hallRand(500, 900));
+        }
+      }, { threshold: 0.04 }).observe(box);
     }
     // 初期人数は時間帯の範囲からランダム（開くたびに違う）。最近来た人を優先しつつシャッフル
     const [mn, mx] = lbPhaseRange();
@@ -1084,7 +1103,9 @@ async function loadLobby() {
       return;
     }
     LB.popTimer = setTimeout(lbPopulationTick, hallRand(9000, 15000));
-    lbSchedule(hallRand(3500, 9000));
+    // 最初のイベントは開いてすぐ（lbEvent 側で必ず一言になる）
+    lbCtl.first = true;
+    lbSchedule(hallRand(800, 2000));
     lbCtl.sipTimer = setTimeout(lbSipTick, hallRand(6000, 11000));
   } catch {
     box.innerHTML = '<p class="muted lobby-loading">ロビーを読み込めませんでした。</p>';
