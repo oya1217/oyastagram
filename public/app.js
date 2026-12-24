@@ -2168,6 +2168,29 @@ function roamOnMedia(x, y) {
   return !!el && (el.tagName === 'IMG' || el.tagName === 'VIDEO');
 }
 
+// ---- 資料室の静けさ ----
+// 資料室は「ほとんど動かない」場所。散歩者が資料室の縦範囲（レイヤー座標）に
+// いる間は、つぶやかず（吹き出しなし）、ゆっくり・薄く歩く。
+// 範囲はレイアウトが動く（画像の読み込み等）ので、短いキャッシュ付きで測り直す。
+let libraryBand = null; // { top, bottom, at }
+function measureLibraryBand() {
+  const layer = roamLayer();
+  const sec = document.getElementById('library-section');
+  if (!layer || !sec) { libraryBand = null; return; }
+  const lr = layer.getBoundingClientRect();
+  const sr = sec.getBoundingClientRect();
+  const top = sr.top - lr.top;
+  libraryBand = { top, bottom: top + sr.height, at: performance.now() };
+}
+function roamInLibrary(y) {
+  if (!libraryBand || performance.now() - libraryBand.at > 3000) measureLibraryBand();
+  if (!libraryBand) return false;
+  return y >= libraryBand.top && y <= libraryBand.bottom;
+}
+function roamApplyQuiet(r) {
+  if (r.el) r.el.classList.toggle('roam-quiet', roamInLibrary(r.y));
+}
+
 const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'fishing-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
 
 // 次の行き先: 近くの散歩（60%）／どこかのセクションの縁（26%）／縦の長旅（14%）。
@@ -2231,6 +2254,7 @@ function roamClearSpeech(r) {
 // 流用し、トーンは従来通り（辛辣NG・笑える範囲）。表示した秒数を返す。
 function roamSpeak(r) {
   if (!r.el || r.bubble || roamCtl.speech >= 2) return 0;
+  if (roamInLibrary(r.y)) return 0; // 資料室ではつぶやかない
   const roll = Math.random();
   let text;
   // 話題の配分はロビーの一言と同じ考え方（日常を厚め、人間・美術館は少数派）
@@ -2262,18 +2286,22 @@ function roamSpeak(r) {
 function roamStep(r) {
   if (!RM || r.leaving || !r.el) return;
   if (document.hidden) { r.timer = setTimeout(() => roamStep(r), 4000); return; }
+  roamApplyQuiet(r);
   const wp = roamWaypoint(r);
   const dist = Math.hypot(wp.x - r.x, wp.y - r.y);
-  const dur = Math.min(48, Math.max(2.5, dist / r.speed));
+  // 資料室の中、または資料室へ向かう間は、ゆっくり歩く
+  const quiet = roamInLibrary(r.y) || roamInLibrary(wp.y);
+  const dur = Math.min(48, Math.max(2.5, dist / (quiet ? r.speed * 0.45 : r.speed)));
   roamPlace(r, wp.x, wp.y, dur);
   r.timer = setTimeout(() => {
     if (!RM || r.leaving || !r.el) return;
+    roamApplyQuiet(r);
     if (wp.media) { // 画像の上では留まらず、すぐ通り過ぎる
       r.timer = setTimeout(() => roamStep(r), hallRand(500, 1200));
       return;
     }
     let wait = hallRand(1800, 6500);
-    if (Math.random() < 0.38) {
+    if (!roamInLibrary(r.y) && Math.random() < 0.38) { // 資料室では立ち止まっても無言
       const sd = roamSpeak(r);
       if (sd) wait = sd + hallRand(500, 1500);
     }
@@ -2392,6 +2420,7 @@ async function startRoam() {
 
 // 画面サイズが変わったら、散歩者をページの中へ戻す
 window.addEventListener('resize', () => {
+  measureLibraryBand(); // レイアウトが変わったら資料室の範囲も測り直す
   if (!RM) return;
   const layer = roamLayer();
   if (!layer) return;
@@ -2402,6 +2431,7 @@ window.addEventListener('resize', () => {
     const nx = Math.min(W - 16, Math.max(-44, r.x));
     const ny = Math.min(Hh - 16, Math.max(8, r.y));
     if (nx !== r.x || ny !== r.y) roamPlace(r, nx, ny, 0);
+    roamApplyQuiet(r);
   }
 });
 
@@ -2542,7 +2572,7 @@ async function loadWalking() {
   }
 }
 
-// 東京の実際の天気（/api/weather）。メーターの下に小さく表示し、
+// 東京の実際の天気（/api/weather）。ページ上部に小さな1行で表示し、
 // 住人の天気の一言の連動（realWeather）にも使う。取れなければ表示しない。
 async function loadWeather() {
   const line = document.getElementById('weather-line');

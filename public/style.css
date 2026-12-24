@@ -244,12 +244,13 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .hall-meter-fill{display:block;height:100%;width:0;background:repeating-linear-gradient(45deg,var(--green) 0 8px,#5cc78f 8px 16px);transition:width .9s ease}
 .hall-meter-count{font-size:16px;min-width:2.6em}
 @media(prefers-reduced-motion:reduce){.hall-meter-fill{transition:none}}
-.life-meter{grid-column:1/-1;padding:14px 19px}
-.life-meter-title{font-size:15px;font-weight:700;letter-spacing:.02em;margin:0 0 4px}
-.life-meter-number{font-size:clamp(30px,4.5vw,44px);font-weight:900;line-height:1.15;margin:0 0 4px;font-variant-numeric:tabular-nums}
+/* 人間としてのオオヤヨシツグの時間: アクション・ウォーキングの後に置く独立作品 */
+.life-card{background:var(--white)}
+.life-note{font-size:15px;line-height:1.65;margin:0 0 10px}
+.life-meter-number{font-size:clamp(30px,4.5vw,44px);font-weight:900;line-height:1.15;margin:0;font-variant-numeric:tabular-nums}
 .life-meter-unit{font-size:.45em;font-weight:700;margin-left:.2em}
-.life-meter-note{font-size:12px;margin:0}
 .weather-line{font-size:13px;margin:7px 0 0;color:var(--soft)}
+.weather-top{grid-column:1/-1;margin:0;padding:0 4px}
 .visit-line{font-size:11px;margin:0 0 6px;color:var(--soft);opacity:.75}
 /* 留守中のできごと: 再訪時だけ静かに現れるカード */
 .since-card{grid-column:1/-1;padding:14px 19px}
@@ -406,3 +407,6 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 .roam-layer{position:absolute;inset:0;z-index:25;pointer-events:none;overflow:hidden}
 .roamer{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;pointer-events:none;will-change:left,top}
 .roamer .hall-name{font-size:10px}
+/* 資料室の範囲内にいる散歩者: 薄く、ゆっくり（上下動もゆるやかに） */
+.roamer.roam-quiet .fig-bob{opacity:.5;animation-duration:5.6s}
+.roamer.roam-quiet .hall-label{opacity:.55}

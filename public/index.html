@@ -34,7 +34,7 @@
     </div>
   </div>
   <nav class="room-nav" aria-label="館内案内">
-    <a href="#feed">作品</a><a href="/archive.html">アーカイブ</a><a href="#walking-section">アクション・ウォーキング</a><a href="#invitation">AIへの案内状</a><a href="#visitors-section">来館者名簿</a><a href="#residents-section">架空の観客席</a><a href="#hall-section">美術館の広間</a><a href="#lobby-section">ロビー</a><a href="#fishing-section">釣り場</a><a href="#word-section">今日のことば</a><a href="#library-section">資料室</a><a href="#stats-section">今日のデータ</a>
+    <a href="#feed">作品</a><a href="/archive.html">アーカイブ</a><a href="#walking-section">アクション・ウォーキング</a><a href="#life-section">時間</a><a href="#invitation">AIへの案内状</a><a href="#visitors-section">来館者名簿</a><a href="#residents-section">架空の観客席</a><a href="#hall-section">美術館の広間</a><a href="#lobby-section">ロビー</a><a href="#fishing-section">釣り場</a><a href="#word-section">今日のことば</a><a href="#library-section">資料室</a><a href="#stats-section">今日のデータ</a>
   </nav>
 </header>
 <main class="museum">
@@ -53,12 +53,7 @@
     </form>
   </section>
 
-  <section class="card life-meter" aria-label="人間としてのオオヤヨシツグの時間">
-    <h2 class="life-meter-title">人間としてのオオヤヨシツグの時間</h2>
-    <p class="life-meter-number"><span id="life-seconds">―</span><span class="life-meter-unit">秒</span></p>
-    <p class="muted life-meter-note">日本人男性の平均寿命から計算しています。</p>
-    <p class="weather-line" id="weather-line" hidden><span class="weather-glyph" id="weather-glyph" aria-hidden="true"></span><span id="weather-text"></span></p>
-  </section>
+  <p class="weather-line weather-top" id="weather-line" hidden><span class="weather-glyph" id="weather-glyph" aria-hidden="true"></span><span id="weather-text"></span></p>
 
   <section class="card since-card" id="since-section" hidden>
     <div class="since-head">
@@ -139,6 +134,12 @@
     <p class="walking-sub">オオヤヨシツグが実際に歩いた歩数で完成する絵</p>
     <p class="muted">歩いた分だけ、絵の具が飛ぶ。1年で完成する絵。（2026年12月25日から）</p>
     <div id="walking"><p class="muted">読み込み中…</p></div>
+  </section>
+
+  <section class="card life-card" id="life-section">
+    <h2>人間としてのオオヤヨシツグの時間</h2>
+    <p class="life-note">日本人男性の平均寿命から逆算した、仮想の残り時間。1秒ずつ減っていく。</p>
+    <p class="life-meter-number"><span id="life-seconds">―</span><span class="life-meter-unit">秒</span></p>
   </section>
 
   <aside class="side-room">
