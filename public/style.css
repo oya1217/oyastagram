@@ -369,8 +369,11 @@ html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{col
 .hp-fill.low{background:var(--red)}
 .hall{position:relative;height:210px;margin-top:6px;background:linear-gradient(to bottom,#fdf3d0 0 62%,#e8cf9f 62% 100%);border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden}
 .hall-loading{position:absolute;left:14px;top:12px}
-.hall-art{position:absolute;background:#fffdf6;border:3px solid #8a6b3f;border-radius:3px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.15);z-index:0}
+.hall-art{position:absolute;background:#fffdf6;border:3px solid #8a6b3f;border-radius:3px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.15);z-index:0;min-height:0;cursor:pointer;text-align:center;line-height:1.2}
+.hall-art:hover{border-color:#6d5433}
 .hall-art img{display:block;width:100%;height:auto;max-height:64px;object-fit:cover}
+/* 壁の絵の下に下がる小さな案内札。額より幅があってもはみ出さないよう額の中央に吊るす */
+.hall-art-hint{position:absolute;top:calc(100% + 3px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:9.5px;font-weight:700;letter-spacing:.02em;color:#6d5433;background:rgba(255,253,244,.92);border:1.5px solid #8a6b3f;border-radius:999px;padding:0 5px}
 .hall-sofa{position:absolute;right:4%;bottom:5px;width:118px;z-index:0}
 .hall-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
 .hall-head-main{flex:1 1 auto;min-width:0}

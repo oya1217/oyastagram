@@ -530,11 +530,21 @@ function hallDecor(works) {
   　　const pics = (works || []).slice(0, 3).map((w, i) => { 　
    　　　　const s = spots[i];   
 　　　　if (!s || /^video\//.test(w.media_mime || '')) return '';
-　　　　return `<span class="hall-art" style="left:${s.left};top:${s.top};width:${s.w}px" title="${esc(w.title)}"><img src="${esc(w.media_url)}" alt="${esc(w.title)}"></span>`;
+　　　　return `<button type="button" class="hall-art" style="left:${s.left};top:${s.top};width:${s.w}px" data-hall-work="${w.id}" aria-label="「${esc(w.title)}」を大きく見る"><img src="${esc(w.media_url)}" alt=""><span class="hall-art-hint" aria-hidden="true">タップで作品へ</span></button>`;
     }).join('');     
   　　const sofa = `<svg class="hall-sofa" viewBox="0 0 120 62" aria-hidden="true"><rect x="12" y="10" width="96" height="26" rx="9" fill="#b5543f" stroke="#26221c" stroke-width="3"/><rect x="4" y="24" width="18" height="24" rx="7" fill="#a34a36" stroke="#26221c" stroke-width="3"/><rect x="98" y="24" width="18" height="24" rx="7" fill="#a34a36" stroke="#26221c" stroke-width="3"/><rect x="20" y="30" width="80" height="14" rx="6" fill="#c4634e" stroke="#26221c" stroke-width="3"/><line x1="60" y1="12" x2="60" y2="34" stroke="#26221c" stroke-width="2"/><rect x="16" y="48" width="8" height="8" fill="#26221c"/><rect x="96" y="48" width="8" height="8" fill="#26221c"/></svg>`;  
 　　return pics + sofa;
   }
+// 壁の絵をタップすると、その作品の大きな展示へ移動する（アーカイブのタイルと同じ動き）
+function wireHallArt(box) {
+  box.querySelectorAll('[data-hall-work]').forEach((b) => {
+    b.addEventListener('click', () => {
+      featuredId = Number(b.dataset.hallWork);
+      renderFeed();
+      $('#feed').scrollIntoView({ block: 'start' });
+    });
+  });
+}
 // ---- 広間の人数のゆらぎ: 時間帯ごとの住人の目安人数（ランダムにゆらぐ） ----
 const HALL_PHASE_RANGE = { morning: [5, 9], day: [6, 10], evening: [4, 8], night: [2, 6], deep: [1, 4] };
 const hallReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -994,6 +1004,7 @@ async function loadHall() {
       fetchJsonShared('/api/feed'),
     ]);
     const decor = hallDecor(fj.works || []);
+    if (!feedWorks.length && fj.works) feedWorks = fj.works;
     const now = Date.now();
     const ais = [];
     for (const v of vj.visitors || []) {
@@ -1003,6 +1014,7 @@ async function loadHall() {
     const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0, status: r.status }));
     if (!ais.length && !pool.length) {
       box.innerHTML = decor + '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
+      wireHallArt(box);
       startHeart();
       return;
     }
@@ -1016,6 +1028,7 @@ async function loadHall() {
     }
     H = { people: new Map(), pool, target: 0, popTimer: null, hpTimer: null };
     box.innerHTML = decor;
+    wireHallArt(box);
     // 広間の右下に、ロビーへの道につながるドアを置く
     const hallDoor = document.createElement('span');
     hallDoor.className = 'stage-door door-hall';
