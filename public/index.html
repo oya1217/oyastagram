@@ -54,18 +54,20 @@
 </header>
 <main class="museum">
   <section class="card owner-only" id="owner-panel" hidden>
-    <h2>作品を投稿する</h2>
-    <form id="post-form">
-      <label>画像または動画<input type="file" id="f-file" accept="image/*,video/*" required></label>
-      <div id="f-preview"></div>
-      <label>タイトル<input type="text" id="f-title" required></label>
-      <label>作者のことば<textarea id="f-note" rows="2"></textarea></label>
-      <label>タグ<input type="text" id="f-tags" placeholder="カンマ区切り（例：青, 部屋）"></label>
-      <div class="post-actions">
-        <button type="submit">投稿する</button>
-        <span id="post-msg" class="done" role="status"></span>
-      </div>
-    </form>
+    <details class="fold" id="post-fold">
+      <summary class="fold-summary"><span class="fold-title">作品を投稿する</span></summary>
+      <form id="post-form">
+        <label>画像または動画<input type="file" id="f-file" accept="image/*,video/*" required></label>
+        <div id="f-preview"></div>
+        <label>タイトル<input type="text" id="f-title" required></label>
+        <label>作者のことば<textarea id="f-note" rows="2"></textarea></label>
+        <label>タグ<input type="text" id="f-tags" placeholder="カンマ区切り（例：青, 部屋）"></label>
+        <div class="post-actions">
+          <button type="submit">投稿する</button>
+          <span id="post-msg" class="done" role="status"></span>
+        </div>
+      </form>
+    </details>
   </section>
 
   <p class="weather-line weather-top" id="weather-line" hidden><span class="weather-glyph" id="weather-glyph" aria-hidden="true"></span><span id="weather-text"></span></p>
