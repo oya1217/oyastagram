@@ -71,6 +71,16 @@ h1 span:nth-child(5n){color:var(--pink)}
 .section-title{display:inline-block;font-size:27px;background:var(--yellow);border:var(--outline);border-radius:var(--wonky);padding:5px 22px;transform:rotate(-2deg);margin:0 0 20px}
 /* セクション見出しの小さなアイコン: 場所の目印。線の太さ・大きさは全セクション共通 */
 .sec-icon{width:1.14em;height:1.14em;display:inline-block;vertical-align:-.18em;margin-right:.4em;flex:none}
+/* 見出しのぶら下げインデント: アイコン付き見出しは左にアイコンの幅
+   （1.14em＋余白.4em＝1.54em）ぶんの余白を取り、1行目だけをその余白へ
+   引き戻す。折り返した行は1行目の文字の開始位置にそろい、アイコンの
+   真下に「言」だけが落ちるような崩れが起きない。アイコンの無い見出し
+   には :has で触れない。 */
+.card h2:has(> .sec-icon),.fold-summary .fold-title:has(> .sec-icon){padding-left:1.54em;text-indent:-1.54em}
+/* 黄色いバッジ型の見出し（作品・アーカイブ）は内側の余白がもともと
+   あるので、flex でアイコンを固定し、文字だけを折り返させる */
+.section-title{display:inline-flex;align-items:flex-start}
+.section-title .sec-icon{margin-top:.12em}
 #hall-section .sec-icon{color:var(--blue)}
 #lobby-section .sec-icon{color:var(--orange)}
 #fishing-section .sec-icon{color:var(--green)}
@@ -628,3 +638,29 @@ h1.site-title span,h1.site-title span:nth-child(3n),h1.site-title span:nth-child
 @media (prefers-reduced-motion: reduce){
   .creature-layer,.creature-anchored{display:none}
 }
+
+/* ---- セクションごとの色分け: スクロール中でも場所がひと目で分かるように、
+   カードごとに淡い色みの地＋上部の色帯を持たせる。帯は inset の影で
+   墨の輪郭線の内側に敷くので、 wonky な角の丸みとも喧嘩しない。
+   色は見出しアイコンのアクセント色とそろえた。カードの地は全フェーズ
+   （朝〜深夜）共通で明るいままなので、墨文字の読みやすさは変わらない。
+   ロビー（#ffdfae）と釣り場（#d3ecd9）と案内状（黄）はもともと地の色が
+   あるので帯だけを足す。作品は黄色いバッジ見出しが目印なので、
+   作品カードの地だけをほんのり温かくする。 */
+#hall-section{background:#dfe8fc;box-shadow:inset 0 6px 0 var(--blue)}
+#lobby-section{box-shadow:inset 0 6px 0 var(--orange)}
+#fishing-section{box-shadow:inset 0 6px 0 var(--green)}
+#library-section{background:#e2e9f9;box-shadow:inset 0 6px 0 var(--deep)}
+#film-section{background:#fde3e1;box-shadow:inset 0 6px 0 var(--red)}
+#book-section{background:#e0f2e6;box-shadow:inset 0 6px 0 var(--green)}
+#garden-section{background:#e9f5e2;box-shadow:inset 0 6px 0 var(--green)}
+#walking-section{background:#e0f2fb;box-shadow:inset 0 6px 0 var(--blue)}
+#life-section{background:#e8e6f7;box-shadow:inset 0 6px 0 var(--deep)}
+#news-section{background:#e9edf7;box-shadow:inset 0 6px 0 var(--blue)}
+#word-section{background:#ffedd3;box-shadow:inset 0 6px 0 var(--orange)}
+#improvements-section{background:#edeff0;box-shadow:inset 0 6px 0 var(--soft)}
+#invitation{box-shadow:inset 0 6px 0 var(--red)}
+#feed .work{background:#fff6d8}
+/* 格言の見出しは長いので少しだけ小さくし、390px幅で1行に収める
+   （ぶら下げインデントと合わせ、折り返しても崩れない） */
+#word-section h2{font-size:20px}
