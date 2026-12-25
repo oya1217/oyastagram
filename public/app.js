@@ -2727,6 +2727,32 @@ async function loadBook() {
   }
 }
 
+// 作者の最近の一本（/api/film）。作者の Filmarks の記録から選んだ
+// 最近観た映画1本を、タイトル＋年・監督＋短い紹介＋プロフィールへの
+// リンクで静かに出す。本人の星評価があるときだけ「本人の評価」として出す。
+async function loadFilm() {
+  const box = $('#film');
+  if (!box) return;
+  try {
+    const j = await (await fetch('/api/film')).json();
+    const f = j && j.film;
+    if (!f || !f.title) {
+      box.innerHTML = '<p class="muted">いまは映画が置かれていません。</p>';
+      return;
+    }
+    const titleHtml = f.item_url
+      ? `<a href="${esc(f.item_url)}" target="_blank" rel="noopener">${esc(f.title)}</a>`
+      : esc(f.title);
+    const meta = [f.year ? `${f.year}年` : '', f.director ? `監督 ${f.director}` : ''].filter(Boolean).join('／');
+    const rating = (f.rating !== null && f.rating !== undefined && f.rating !== '')
+      ? `<p class="book-meta">本人の評価 ★${esc(String(f.rating))}</p>` : '';
+    const watched = f.watched ? `<p class="book-meta">Filmarksの記録：${esc(f.watched)}</p>` : '';
+    box.innerHTML = `<article class="book-entry"><h3 class="book-title">${titleHtml}</h3>${meta ? `<p class="book-meta">${esc(meta)}</p>` : ''}${rating}${watched}<p class="book-intro">${esc(f.intro || '')}</p>${f.filmarks_url ? `<p class="book-link"><a href="${esc(f.filmarks_url)}" target="_blank" rel="noopener">Filmarks</a></p>` : ''}</article>`;
+  } catch {
+    box.innerHTML = '<p class="muted">映画を取得できませんでした。</p>';
+  }
+}
+
 // アクション・ウォーキング（/api/walking）。作者の実際の日次歩数から、
 // ポロック風のドリッピングを描く。乱数は日付シードで決定的にし、記録が
 // 同じなら毎日同じ絵になる（累積して育つ絵）。1日あたりのマーク数は
@@ -2929,6 +2955,7 @@ loadQuote();
 loadNews();
 loadImprovements();
 loadPapers();
+loadFilm();
 loadBook();
 loadWalking();
 loadStats();

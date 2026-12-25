@@ -29,6 +29,7 @@ const { todaysQuote } = require('./lib/quote');
 const { quizState, castVote } = require('./lib/quiz');
 const { newsData, improvementsData } = require('./lib/news');
 const { bookData } = require('./lib/book');
+const { filmData } = require('./lib/film');
 const { getInfluenceMap, noteFor } = require('./lib/influence');
 
 const PORT = process.env.PORT || 3000;
@@ -376,6 +377,9 @@ const server = http.createServer(async (req, res) => {
     // 作者の一冊（data/book.json）。作者のブクログ本棚から選んだ1冊。
     // 住人の会話生成も同じデータを lib/book から取る。
     if (req.method === 'GET' && p === '/api/book') { return sendJson(res, 200, { book: bookData() }); }
+    // 作者の最近の一本（data/film.json）。作者の Filmarks の記録から選んだ
+    // 最近観た映画1本。住人の会話生成も同じデータを lib/film から取る。
+    if (req.method === 'GET' && p === '/api/film') { return sendJson(res, 200, { film: filmData() }); }
     // 機械の改善メモ（data/improvements.json）。サイトを機械の側から
     // 少しずつ良くするためのメモの一覧（実装は作者と相談して決める）。
     if (req.method === 'GET' && p === '/api/improvements') { return sendJson(res, 200, { improvements: improvementsData() }); }
