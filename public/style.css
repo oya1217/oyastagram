@@ -337,6 +337,16 @@ html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{col
 .hall-art{position:absolute;background:#fffdf6;border:3px solid #8a6b3f;border-radius:3px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.15);z-index:0}
 .hall-art img{display:block;width:100%;height:auto;max-height:64px;object-fit:cover}
 .hall-sofa{position:absolute;right:4%;bottom:5px;width:118px;z-index:0}
+.hall-heart{position:absolute;left:10px;top:102px;z-index:1;display:flex;align-items:center;gap:7px;background:rgba(255,254,250,.88);border:2.5px solid var(--ink);border-radius:var(--wonky);padding:5px 11px 5px 8px}
+.hall-heart svg{display:block}
+.hall-heart-count{display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.hall-heart-num{font-size:19px;font-weight:900;min-width:1.2em;text-align:center}
+.hall-heart-label{font-size:9px;font-weight:900;color:var(--soft);letter-spacing:.04em}
+.hall-heart.tapped svg{animation:heart-pulse .7s ease}
+@keyframes heart-pulse{0%{transform:scale(1)}35%{transform:scale(1.3) rotate(-4deg)}70%{transform:scale(.93)}100%{transform:scale(1)}}
+.heart-particle{position:absolute;z-index:15;pointer-events:none;line-height:0;animation:heart-float 1.6s ease-out forwards}
+@keyframes heart-float{0%{transform:translateY(0) scale(.7);opacity:0}18%{opacity:1}100%{transform:translateY(-44px) scale(1.05) rotate(6deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.hall-heart.tapped svg,.heart-particle{animation:none}}
 .hall-chip{z-index:1}
 .stats-nums{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 14px;font-size:.95rem}
 .stats-nums b{font-size:1.15rem}

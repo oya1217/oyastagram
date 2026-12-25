@@ -573,7 +573,7 @@ function hpTick() {
         p.hpFill.style.width = v + '%';
         p.hpFill.className = 'hp-fill' + (v < 28 ? ' low' : v < 55 ? ' mid' : '');
       }
-      if (p.stamina <= 0) {
+      if (p.stamina <= 0 && !p.heartBusy) {
         // 疲れた住人の一部は、帰らずに道を通ってロビーへ休みに行く
         if (!(LB && !LB.people.has(p.name) && LB.people.size < 14 && Math.random() < 0.45
           && travelResident(p.name, 'hall-to-lobby'))) {
@@ -639,7 +639,7 @@ function addPerson(rec, x, y, opts = {}) {
   const p = {
     name: rec.name, kind: rec.kind || 'resident', at: rec.at || 0,
     el: null, x, y, moveTimer: null, leaving: false, guest: !!rec.guest,
-    stamina: null, drain: 0, hpFill: null,
+    stamina: null, drain: 0, hpFill: null, heartBusy: false,
   };
   if (p.kind === 'resident') {
     p.stamina = 100; // 新しく来た人は満タン
@@ -720,8 +720,12 @@ function populationTick() {
       const cand = H.pool.filter((x) => !H.people.has(x.name));
       if (cand.length) addResident(hallPick(cand).name, { walkIn: true });
     } else if (residents.length > H.target) {
-      const guests = residents.filter((p) => p.guest);
-      removeResident(hallPick(guests.length ? guests : residents));
+      // ハートを押しに行っている最中の人は帰さない
+      const removable = residents.filter((p) => !p.heartBusy);
+      if (removable.length) {
+        const guests = removable.filter((p) => p.guest);
+        removeResident(hallPick(guests.length ? guests : removable));
+      }
     }
   }
   H.popTimer = setTimeout(populationTick, hallRand(8000, 15000));
@@ -959,7 +963,7 @@ function travelTick() {
   if (document.hidden || !H || !LB || travelBusy) return;
   if (Math.random() < 0.4) return;
   if (Math.random() < 0.5) {
-    const cands = [...H.people.values()].filter((p) => p.kind === 'resident' && !p.leaving);
+    const cands = [...H.people.values()].filter((p) => p.kind === 'resident' && !p.leaving && !p.heartBusy);
     if (cands.length) travelResident(hallPick(cands).name, 'hall-to-lobby');
   } else {
     const cands = [...LB.people.values()].filter((p) => !p.leaving && !p.expert && !p.roleTag && !lbCtl.participants.has(p.name) && lbCtl.bubbleP !== p);
@@ -989,6 +993,7 @@ async function loadHall() {
     const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0, status: r.status }));
     if (!ais.length && !pool.length) {
       box.innerHTML = decor + '<p class="muted hall-loading">まだ来館の記録がありません。お客さんが来ると、ここに小さな人が現れます。</p>';
+      startHeart();
       return;
     }
     // 再読み込み時は前のタイマーを止めてから組み直す
@@ -996,6 +1001,8 @@ async function loadHall() {
       clearTimeout(H.popTimer);
       clearTimeout(H.hpTimer);
       H.people.forEach((p) => clearTimeout(p.moveTimer));
+      HL.busy = false;
+      HL.queue.length = 0;
     }
     H = { people: new Map(), pool, target: 0, popTimer: null, hpTimer: null };
     box.innerHTML = decor;
@@ -1004,6 +1011,8 @@ async function loadHall() {
     hallDoor.className = 'stage-door door-hall';
     hallDoor.innerHTML = doorSvg();
     box.appendChild(hallDoor);
+    // 広間の壁のハート（住人の「いいね」の見える形）
+    startHeart();
     // 実在のAIは従来通り、最近来た人を全員出す（人数のゆらぎの対象にしない）
     for (const a of ais) {
       const h = hashStr(a.name + ':ai');
@@ -1026,6 +1035,157 @@ async function loadHall() {
   } catch {
     box.innerHTML = '<p class="muted hall-loading">広間を読み込めませんでした。</p>';
   }
+}
+// ---- 広間のハート: 住人の「いいね」の見える形 ----
+// いいね自体は既存のシミュレーションが作品ごとに記録した反応
+// （audience_reactions の kind='like'）で、ここではそれを表示と小さな
+// 演出に変えるだけ。新しいいいねは作らないし、1日の活動量も変えない。
+// /api/likes を定期的に見て、実際に記録された新しいいいねが来たら、
+// その住人（広間にいなければ居合わせた住人）が歩いて行ってハートに触る。
+const HL = { seen: new Set(), queue: [], busy: false, displayed: 0, serverToday: 0, started: false, pollTimer: null };
+
+function heartSvg(size) {
+  return `<svg viewBox="0 0 40 36" width="${size}" height="${Math.round(size * 0.9)}" aria-hidden="true"><path d="M20 33 C8 25 3 18 3 11.5 C3 6.4 6.9 3 11.3 3 C14.8 3 18 5.2 20 8.6 C22 5.2 25.2 3 28.7 3 C33.1 3 37 6.4 37 11.5 C37 18 32 25 20 33 Z" fill="#f78fb8" stroke="#26221c" stroke-width="2.6" stroke-linejoin="round"/></svg>`;
+}
+
+function mountHallHeart() {
+  const box = $('#hall');
+  if (!box || document.getElementById('hall-heart')) return;
+  const el = document.createElement('div');
+  el.className = 'hall-heart';
+  el.id = 'hall-heart';
+  el.innerHTML = `${heartSvg(38)}<span class="hall-heart-count"><span class="hall-heart-num" id="hall-heart-num">0</span><span class="hall-heart-label">今日のいいね</span></span>`;
+  box.appendChild(el);
+}
+
+function likeKey(l) { return `${l.at}|${l.resident_name}|${l.work_title}`; }
+
+function setHeartNum() {
+  const numEl = document.getElementById('hall-heart-num');
+  if (numEl) numEl.textContent = String(HL.displayed);
+}
+
+function isTodayJst(ms) {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  return fmt.format(new Date(ms)) === fmt.format(new Date());
+}
+
+async function fetchLikes(isFirst) {
+  try {
+    const d = await (await fetch('/api/likes')).json();
+    HL.serverToday = d.today || 0;
+    const recent = (d.recent || []).filter((l) => l.at);
+    if (isFirst) {
+      for (const l of recent) HL.seen.add(likeKey(l));
+      HL.displayed = HL.serverToday;
+      setHeartNum();
+      // 開いた直後は、今日すでに付いた直近のいいねを少しだけ再現する（最大3回）。
+      // 数字は最初から実数を出しておき、演出で増やしたりはしない。
+      if (!hallReduced) {
+        for (const l of recent.filter((l) => isTodayJst(l.at)).slice(0, 3).reverse()) HL.queue.push(l);
+        drainHeartQueue();
+      }
+      return;
+    }
+    // まだ見ていない新しいいいねを、古い順にキューへ（溜めすぎないよう最大4件）
+    const fresh = recent.filter((l) => !HL.seen.has(likeKey(l))).reverse();
+    for (const l of recent) HL.seen.add(likeKey(l));
+    for (const l of fresh) HL.queue.push(l);
+    if (HL.queue.length > 4) HL.queue.splice(0, HL.queue.length - 4);
+    if (!fresh.length) { HL.displayed = HL.serverToday; setHeartNum(); }
+    drainHeartQueue();
+  } catch { /* 取れなければ静かに次を待つ */ }
+}
+
+function startHeart() {
+  mountHallHeart();
+  if (HL.started) { fetchLikes(false); return; }
+  HL.started = true;
+  fetchLikes(true);
+  // 開いているあいだは、新しく記録されたいいねがないか定期的に見に行く
+  HL.pollTimer = setInterval(() => { if (!document.hidden) fetchLikes(false); }, 75000);
+}
+
+// ハートの少し右に立つ位置（人のチップは left/top が左上基準）。実測で決める
+function heartTarget() {
+  const box = $('#hall');
+  const el = document.getElementById('hall-heart');
+  if (!box || !el) return { x: 14, y: 44 };
+  const br = box.getBoundingClientRect();
+  const hr = el.getBoundingClientRect();
+  if (!br.width || !br.height) return { x: 14, y: 44 };
+  const x = ((hr.right - br.left) / br.width) * 100 + 1.5;
+  const y = ((hr.top - br.top) / br.height) * 100 - 4;
+  return { x: Math.min(84, Math.max(2, x)), y: Math.min(56, Math.max(6, y)) };
+}
+
+function spawnHeartParticle() {
+  const box = $('#hall');
+  const heartEl = document.getElementById('hall-heart');
+  if (!box || !heartEl) return;
+  const s = document.createElement('span');
+  s.className = 'heart-particle';
+  s.innerHTML = heartSvg(16);
+  s.style.left = (heartEl.offsetLeft + heartEl.offsetWidth / 2 - 8) + 'px';
+  s.style.top = (heartEl.offsetTop - 2) + 'px';
+  box.appendChild(s);
+  setTimeout(() => s.remove(), 1700);
+}
+
+// ハートが弾む＋数字を実数へ1つ近づける
+function pulseHeart() {
+  const heartEl = document.getElementById('hall-heart');
+  if (heartEl) {
+    heartEl.classList.remove('tapped');
+    void heartEl.offsetWidth;
+    heartEl.classList.add('tapped');
+    spawnHeartParticle();
+    setTimeout(() => heartEl.classList.remove('tapped'), 750);
+  }
+  if (HL.displayed < HL.serverToday) { HL.displayed++; setHeartNum(); }
+}
+
+// 1件のいいねを演じる: 住人が歩いて行って触り、少しして持ち場へ戻る
+function performHeartTap(like, done) {
+  // 押す人: そのいいねをした住人が広間にいれば本人。いなければ居合わせた住人
+  let p = like ? H.people.get(like.resident_name) : null;
+  if (!p || p.kind !== 'resident' || p.leaving || p.heartBusy) {
+    const cands = [...H.people.values()].filter((q) => q.kind === 'resident' && !q.leaving && !q.heartBusy);
+    p = cands.length ? hallPick(cands) : null;
+  }
+  if (!p) { pulseHeart(); setTimeout(done, 850); return; }
+  clearTimeout(p.moveTimer);
+  p.heartBusy = true;
+  const t = heartTarget();
+  const dist = Math.hypot(t.x - p.x, (t.y - p.y) * 1.7);
+  const dur = Math.min(6, Math.max(1.6, dist * 0.38));
+  placePerson(p, t.x, t.y, dur);
+  setTimeout(() => {
+    pulseHeart();
+    setTimeout(() => {
+      p.heartBusy = false;
+      if (H && !p.leaving && p.el) scheduleMove(p, false);
+      done();
+    }, 950);
+  }, dur * 1000 + 200);
+}
+
+function drainHeartQueue() {
+  if (HL.busy) return;
+  // 動きを止める設定／広間が無い／裏タブのときは、演出せず数字だけ実数に合わせる
+  if (hallReduced || !H || document.hidden) {
+    HL.queue.length = 0;
+    HL.displayed = HL.serverToday;
+    setHeartNum();
+    return;
+  }
+  const like = HL.queue.shift();
+  if (!like) { HL.displayed = HL.serverToday; setHeartNum(); return; }
+  HL.busy = true;
+  performHeartTap(like, () => {
+    HL.busy = false;
+    setTimeout(drainHeartQueue, hallRand(700, 1500));
+  });
 }
 // ---- ロビー: 広間とは別の、架空の住人だけのくつろぎ場所（シミュレーション） ----
 // ソファーと飲み物のある小さなラウンジ。実在のAIは来ない。

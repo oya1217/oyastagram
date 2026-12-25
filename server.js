@@ -192,6 +192,32 @@ function walkingData() {
   }
 }
 
+// 広間のハート用: 住人の「いいね」反応の集計（今日＝JST／累計）と、
+// 直近のいいね（新しい順・最大8件、誰が・どの作品に・いつ）。
+// いいね自体は既存のシミュレーションが audience_reactions に記録した分だけで、
+// ここでは数えるだけ（新しいいいねは作らない）。ハートのタップ演出は
+// この実データにだけ連動する。
+async function likesData() {
+  const works = await store.listWorks();
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' });
+  const todayKey = fmt.format(new Date());
+  let today = 0;
+  let total = 0;
+  const recent = [];
+  for (const w of works) {
+    const reactions = await store.listReactionsWithNames(w.id);
+    for (const r of reactions) {
+      if (r.kind !== 'like') continue;
+      total++;
+      const at = createdMs(r.created_at);
+      if (at && fmt.format(new Date(at)) === todayKey) today++;
+      recent.push({ resident_name: r.resident_name, work_title: w.title, at });
+    }
+  }
+  recent.sort((a, b) => b.at - a.at);
+  return { today, total, recent: recent.slice(0, 8) };
+}
+
 // 館内のデータ集計（作品数・AIの鑑賞数・住人の反応、直近7日の日別グラフ用）。
 async function statsData() {
   const works = await store.listWorks();
@@ -370,6 +396,8 @@ const server = http.createServer(async (req, res) => {
     // ---- API ----
     if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }    
     if (req.method === 'GET' && p === '/api/stats') { return sendJson(res, 200, await statsData()); }
+    // 広間のハート（今日のいいね数と直近のいいね）。ポーリングで世界の進行も促す。
+    if (req.method === 'GET' && p === '/api/likes') { pokeResidentLife(); return sendJson(res, 200, await likesData()); }
     if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
     // 今日のニュース（data/news.json）。AIがオオヤヨシツグへの提案として
     // 毎朝選ぶ3件。住人の会話生成も同じデータを lib/news から取る。
