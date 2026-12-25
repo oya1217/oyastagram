@@ -2,10 +2,11 @@
    原画の顔を使う。色はすべて平面、輪郭と間隔だけを少しずらす。 */
 * {box-sizing:border-box}
 :root {
-  --ink:#161b20; --paper:#fff9e9; --white:#fffefa;
-  --sky:#00bde9; --blue:#2349c7; --deep:#182b76;
-  --red:#ef322f; --yellow:#ffe433; --green:#26a66d;
-  --pink:#f6a6c5; --orange:#ff9423; --soft:#42464c;
+  /* 基本パレット（色彩・視認性の修正案の参考色に寄せた。原色・平たい色面は維持） */
+  --ink:#202124; --paper:#fff4df; --white:#fffefa;
+  --sky:#00bde5; --blue:#2349bd; --deep:#182b76;
+  --red:#ef4232; --yellow:#ffe32b; --green:#35ad70;
+  --pink:#f29abf; --orange:#ff9423; --soft:#42464c;
   --outline:3px solid var(--ink);
   --wonky: 5px 10px 6px 14px / 12px 5px 16px 5px;
 }
@@ -171,7 +172,7 @@ label{display:block;font-weight:700}
 .muted{color:var(--soft);font-size:16px;line-height:1.65}
 #visitors-section .muted,#residents-section>.muted{color:var(--ink)}
 .work{margin:0 0 28px;background:var(--paper);border:var(--outline);border-radius:4px 9px 6px 12px;overflow:hidden;min-width:0}
-.work-media{background:#181921;border-bottom:3px solid var(--ink);padding:10px 12px 11px}
+.work-media{background:#181921;border-bottom:3px solid var(--ink);padding:14px 16px 15px}
 .work-media img,.work-media video{width:100%;height:auto;display:block;object-fit:contain;max-height:850px}
 .work-body{padding:20px 19px}
 .work-body h3{font-size:27px;line-height:1.35;display:inline-block;margin:0 0 6px;background:var(--yellow);padding:1px 9px;border-radius:2px 5px 2px 4px;transform:rotate(-.7deg)}
@@ -421,7 +422,7 @@ html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{col
 .talk-log .flow-talk:first-child{margin-top:4px}
 
 /* ---- 釣り場: 池の両岸で釣りをしながら哲学会話のラリーをする場所 ---- */
-#fishing-section{grid-column:1/-1;background:#d3ecd9}
+#fishing-section{grid-column:1/-1;background:#cfeeda}
 .pond{position:relative;height:250px;margin-top:6px;border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden;background:#b5dda1}
 .pond-loading{position:absolute;left:14px;top:12px;z-index:5}
 .pond-scene{position:absolute;inset:0;width:100%;height:100%;z-index:0}
@@ -644,13 +645,16 @@ h1.site-title span,h1.site-title span:nth-child(3n),h1.site-title span:nth-child
    墨の輪郭線の内側に敷くので、 wonky な角の丸みとも喧嘩しない。
    色は見出しアイコンのアクセント色とそろえた。カードの地は全フェーズ
    （朝〜深夜）共通で明るいままなので、墨文字の読みやすさは変わらない。
-   ロビー（#ffdfae）と釣り場（#d3ecd9）と案内状（黄）はもともと地の色が
+   ロビー（#ffdfae）と釣り場（#cfeeda）と案内状（黄）はもともと地の色が
    あるので帯だけを足す。作品は黄色いバッジ見出しが目印なので、
-   作品カードの地だけをほんのり温かくする。 */
-#hall-section{background:#dfe8fc;box-shadow:inset 0 6px 0 var(--blue)}
+   作品カードの地だけをほんのり温かくする。
+   広間と資料室は修正案どおりどちらもクリーム〜淡い黄色の地にする。
+   地の色味（淡い黄／クリーム）と、帯・アイコンの色（群青／濃紺）の
+   両方で区別する。 */
+#hall-section{background:#ffefc2;box-shadow:inset 0 6px 0 var(--blue)}
 #lobby-section{box-shadow:inset 0 6px 0 var(--orange)}
 #fishing-section{box-shadow:inset 0 6px 0 var(--green)}
-#library-section{background:#e2e9f9;box-shadow:inset 0 6px 0 var(--deep)}
+#library-section{background:#fff4df;box-shadow:inset 0 6px 0 var(--deep)}
 #film-section{background:#fde3e1;box-shadow:inset 0 6px 0 var(--red)}
 #book-section{background:#e0f2e6;box-shadow:inset 0 6px 0 var(--green)}
 #garden-section{background:#e9f5e2;box-shadow:inset 0 6px 0 var(--green)}
