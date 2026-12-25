@@ -5,6 +5,7 @@
   /* 基本パレット（色彩・視認性の修正案の参考色に寄せた。原色・平たい色面は維持） */
   --ink:#202124; --paper:#fff4df; --white:#fffefa;
   --sky:#00bde5; --blue:#2349bd; --deep:#182b76;
+  --pond-bubble:#dff6fb; /* 釣り場の吹き出し専用の淡い水色（空色の家族）。ロビーの白と見分けるため */
   --red:#ef4232; --yellow:#ffe32b; --green:#35ad70;
   --pink:#f29abf; --orange:#ff9423; --soft:#42464c;
   --outline:3px solid var(--ink);
@@ -493,7 +494,7 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 /* ロビーの吹き出しは少しだけ大きく（おしゃべりが主役の場所） */
 .lobby .hall-bubble:not(.lb-react):not(.lb-mini){font-size:14px;padding:7px 11px}
 /* 釣り場の吹き出しは、座ってゆっくり読める大きさに */
-.pond .hall-bubble{font-size:15.5px;padding:9px 13px;line-height:1.65;max-width:min(280px,86vw)}
+.pond .hall-bubble{font-size:15.5px;padding:9px 13px;line-height:1.65;max-width:min(280px,86vw);background:var(--pond-bubble)}
 .pond .hall-bubble .hb-name{font-size:11px}
 .lb-nod .fig-bob{animation:nod .45s ease-in-out 2}
 @keyframes nod{0%,100%{transform:translateY(0)}50%{transform:translateY(3.5px)}}
