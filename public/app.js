@@ -2929,7 +2929,8 @@ startRoam();
   const el = document.getElementById('life-seconds');
   if (!el) return;
   const END_MS = 3094136197680;
-  // 幼少期の写真20枚（作者本人から提供）。秒数のtickと同じ瞬間に、残り秒数から決まる1枚へ切り替える（20秒で1周）。
+  // 幼少期の写真20枚（作者本人から提供）。秒数は毎秒進むが、写真は4秒に1枚だけ
+  // アルバムのページをめくるように切り替える（20枚で80秒1周）。残り秒数から決まるので誰が見ても同じ1枚。
   const photo = document.getElementById('life-photo');
   const PHOTOS = [];
   for (let i = 1; i <= 20; i++) PHOTOS.push('/life-photos/' + String(i).padStart(2, '0') + '.jpg');
@@ -2940,8 +2941,13 @@ startRoam();
     const rest = Math.max(0, Math.floor((END_MS - Date.now()) / 1000));
     el.textContent = rest.toLocaleString('en-US');
     if (photo && !reduced) {
-      const idx = rest % PHOTOS.length;
-      if (idx !== shown) { shown = idx; photo.src = PHOTOS[idx]; }
+      const idx = Math.floor(rest / 4) % PHOTOS.length;
+      if (idx !== shown) {
+        const first = shown === -1;
+        shown = idx;
+        photo.src = PHOTOS[idx];
+        if (!first) { photo.classList.remove('life-photo-turn'); void photo.offsetWidth; photo.classList.add('life-photo-turn'); }
+      }
     }
   }
   tick();
