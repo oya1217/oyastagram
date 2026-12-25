@@ -560,8 +560,29 @@ h1.site-title span,h1.site-title span:nth-child(3n),h1.site-title span:nth-child
    くっつくものとに分ける。どちらも pointer-events は持たない。 */
 #hall-section,#lobby-section,#fishing-section,#library-section,#walking-section,#invitation,#residents-section,#feed,.site-footer{position:relative}
 #pond,#lobby{position:relative}
-.garden-plant{position:absolute;z-index:3;pointer-events:none;line-height:0;text-align:center}
-.garden-plant .gp-label{display:block;margin-top:1px;font-size:9px;line-height:1.2;color:#6b6252;letter-spacing:.04em}
+.garden-plant{position:absolute;z-index:3;pointer-events:none;line-height:0;display:flex;flex-direction:column;align-items:center;width:max-content}
+/* 名札: 「椿（木）・種」。幅は名札に合わせて広がり、左寄せの場所では
+   右へ、右寄せの場所では左へ伸びるので、画面端からはみ出さない。 */
+.garden-plant .gp-tag{display:block;margin-top:2px;font-size:9.5px;line-height:1.5;color:#5d5546;background:rgba(255,253,244,.93);border:1.6px solid #26221c;border-radius:999px;padding:0 6px;white-space:nowrap;letter-spacing:.03em}
+/* ハートの水やり: 飛ぶハート、落ちる雫、濃くなる土 */
+.water-heart-fly{position:fixed;z-index:60;line-height:0;pointer-events:none}
+.garden-plant .gp-heart{position:absolute;left:50%;top:-6px;z-index:5;line-height:0;pointer-events:none;transform:translate(-50%,4px)}
+.garden-plant .gp-drop{position:absolute;z-index:5;line-height:0;pointer-events:none;transform:translate(-50%,-6px)}
+.garden-plant .gp-soil-wet{position:absolute;left:50%;bottom:0;width:76%;height:12px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at center,rgba(96,64,32,.55),rgba(96,64,32,0) 70%);opacity:0;transition:opacity .5s ease;pointer-events:none}
+.garden-plant .gp-soil-wet.on{opacity:1}
+/* 庭の記録 */
+.garden-summary{font-size:12.5px;color:#6b6252}
+.garden-list{list-style:none;margin:0;padding:0;display:grid;gap:11px}
+.gr-item{display:flex;flex-direction:column;gap:1px;align-items:flex-start}
+.gr-main{font-weight:700;font-size:14px}
+.gr-sub{font-size:12px;color:#6b6252}
+.gr-state{font-size:11.5px;color:#6b6252;margin-top:2px}
+.gr-water{display:inline-flex;align-items:center;gap:6px;margin-top:3px;line-height:0}
+.gr-water .gr-next{font-size:11px;color:#6b6252;line-height:1.2}
+.gw-bar{display:inline-block;width:74px;height:7px;border:1.6px solid #26221c;border-radius:999px;background:#fffdf4;overflow:hidden}
+.gw-fill{display:block;height:100%;background:#57a8d8}
+.garden-events{list-style:none;margin:14px 0 0;padding:10px 0 0;border-top:2px dashed var(--soft);display:grid;gap:5px;font-size:12.5px;color:#5d5546}
+.garden-events .gr-date{margin-right:8px;color:#8a7f68}
 .gp-hall-l{left:10px;bottom:6px}
 .gp-hall-r{right:10px;bottom:6px}
 .gp-lobby-l{left:10px;bottom:6px}

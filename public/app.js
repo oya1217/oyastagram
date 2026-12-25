@@ -1084,7 +1084,7 @@ async function fetchLikes(isFirst) {
       // 開いた直後は、今日すでに付いた直近のいいねを少しだけ再現する（最大3回）。
       // 数字は最初から実数を出しておき、演出で増やしたりはしない。
       if (!hallReduced) {
-        for (const l of recent.filter((l) => isTodayJst(l.at)).slice(0, 3).reverse()) HL.queue.push(l);
+        for (const l of recent.filter((l) => isTodayJst(l.at)).slice(0, 3).reverse()) { l.replay = true; HL.queue.push(l); }
         drainHeartQueue();
       }
       return;
@@ -1147,6 +1147,8 @@ function performHeartTap(like, done) {
   const p = (like && H) ? H.people.get(like.resident_name) : null;
   if (p && p.kind === 'resident' && p.el && !p.leaving) showResidentHeart(p);
   pulseHeart();
+  // 同じいいねで、庭の1株にも水やりをする（ハートが飛んで雫になる）
+  waterPlantForLike(like);
   setTimeout(done, 1150);
 }
 
@@ -3256,6 +3258,16 @@ function gardenAnchor(anchor) {
   if (!anchor) return null;
   return anchor.startsWith('.') ? document.querySelector(anchor) : document.getElementById(anchor);
 }
+const GP_KIND_LABEL = { tree: '木', flower: '花', grass: '草' };
+// 名札に出す段階の言葉。枯れた株は「枯れ」と短く出す。
+function gpStageWord(p) {
+  if (p.state === 'withered') return '枯れ';
+  return p.stage_name || '';
+}
+// 名札の文: 「椿（木）・種」
+function gpTagText(p) {
+  return `${p.species}（${GP_KIND_LABEL[p.kind] || ''}）・${gpStageWord(p)}`;
+}
 function renderGardenPlants() {
   if (!gardenData) return;
   document.querySelectorAll('.garden-plant').forEach((el) => el.remove());
@@ -3269,9 +3281,172 @@ function renderGardenPlants() {
     div.className = `garden-plant gp-${spot.id}`;
     div.dataset.seq = p.seq; div.dataset.kind = p.kind; div.dataset.stage = p.stage;
     div.title = p.planted_by ? `${p.species}（${p.planted_by}が植えました）` : p.species;
-    div.innerHTML = plantSvg(p) + (p.kind !== 'grass' ? `<span class="gp-label">${esc(p.species)}</span>` : '');
+    div.innerHTML = plantSvg(p) + `<span class="gp-tag">${esc(gpTagText(p))}</span>`;
     host.appendChild(div);
   }
+  renderGardenRecord();
+}
+function dropletSvg(size) {
+  return `<svg viewBox="0 0 20 24" width="${size}" height="${Math.round(size * 1.2)}" aria-hidden="true"><path d="M10 2 C10 2 3.5 10.5 3.5 15 a6.5 6.5 0 0 0 13 0 C16.5 10.5 10 2 10 2 Z" fill="#57a8d8" stroke="#26221c" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+}
+// サーバーは "2026-12-25 10:00:00"（UTC）形式で返すことがあるので、
+// garden.js の parseTs と同じ流儀で ISO 化してから読む。
+function fmtDateJst(s) {
+  if (!s) return '';
+  let t = String(s);
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(t)) t = t.replace(' ', 'T') + 'Z';
+  const d = new Date(t);
+  if (Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric' }).formatToParts(d);
+  const m = parts.find((x) => x.type === 'month');
+  const day = parts.find((x) => x.type === 'day');
+  if (!m || !day) return '';
+  return `${Number(m.value)}月${Number(day.value)}日`;
+}
+// ---- 庭の記録 ----
+// いま育っている株の一覧と、庭の出来事（植えた・咲いた・枯れた）。
+// 水の進み具合は数字ではなく雫のゲージで見せる。来館数・いいね数は
+// ここにも出さない（作者の方針どおり、数字は見せない）。
+function renderGardenRecord() {
+  const box = document.getElementById('garden-record');
+  if (!box || !gardenData) return;
+  const plants = gardenData.plants || [];
+  const sumEl = document.getElementById('garden-summary');
+  if (sumEl) sumEl.textContent = plants.length ? `いま${plants.length}株育っています` : '';
+  let html = '';
+  if (!plants.length) {
+    html += '<p class="muted">まだ何も植わっていません。</p>';
+  } else {
+    html += '<ul class="garden-list">';
+    for (const p of plants) {
+      const who = p.planted_by ? `${esc(p.planted_by)}が植えました` : '住人が植えました';
+      const when = fmtDateJst(p.planted_at);
+      let stateHtml = '';
+      if (p.state === 'withered') {
+        stateHtml = '<span class="gr-state">枯れています</span>';
+      } else if (p.stage_progress != null) {
+        const pct = Math.round(p.stage_progress * 100);
+        stateHtml = `<span class="gr-water">${dropletSvg(11)}<span class="gw-bar"><span class="gw-fill" style="width:${pct}%"></span></span><span class="gr-next">${esc(p.next_stage_name || '')}まで</span></span>`;
+      } else {
+        stateHtml = '<span class="gr-state">育ちきっています</span>';
+      }
+      html += `<li class="gr-item"><span class="gr-main">${esc(p.species)}（${GP_KIND_LABEL[p.kind] || ''}）・${esc(p.spot_label || '')}</span>`
+        + `<span class="gr-sub">${esc(gpStageWord(p))} — ${who}${when ? `（${when}）` : ''}</span>${stateHtml}</li>`;
+    }
+    html += '</ul>';
+  }
+  const evs = gardenData.events || [];
+  if (evs.length) {
+    html += '<ul class="garden-events">';
+    for (const e of evs) {
+      const when = fmtDateJst(e.created_at);
+      html += `<li>${when ? `<span class="gr-date">${when}</span>` : ''}${esc(e.text || '')}</li>`;
+    }
+    html += '</ul>';
+  }
+  box.innerHTML = html;
+}
+// ---- ハートの水やり ----
+// いいねが記録されると、広間の見出しのハートが弾み（既存の演出）、
+// そこから小さなハートが育っている植物の1株まで弧を描いて飛ぶ。
+// 着いたら青い雫が降り注ぎ、土が少し濃くなる。ハート＝いいねの到着、
+// 雫＝水、という流れが見て分かるようにするための演出。
+// 見出しのハートが画面外／植物が描かれていないときは、植物の場所で
+// ハートが浮かぶだけの小さな演出に切り替える。
+// 開いた直後の再現分は2回まで。reduced-motion では行われない
+// （performHeartTap 自体がその設定では呼ばれない）。
+let replayWaterCount = 0;
+function pickWaterTarget() {
+  const growing = ((gardenData && gardenData.plants) || []).filter((p) => p.state === 'growing');
+  if (!growing.length) return null;
+  const els = [...document.querySelectorAll('.garden-plant')];
+  const cands = growing
+    .map((p) => els.find((el) => String(el.dataset.seq) === String(p.seq)))
+    .filter(Boolean);
+  if (!cands.length) return null;
+  return cands[Math.floor(Math.random() * cands.length)];
+}
+function sprinklePlant(plantEl) {
+  if (!plantEl) return;
+  // 土が少し濃くなる（水を含んだ土）。しばらくして戻る。
+  const soil = document.createElement('span');
+  soil.className = 'gp-soil-wet';
+  plantEl.appendChild(soil);
+  requestAnimationFrame(() => soil.classList.add('on'));
+  setTimeout(() => { soil.classList.remove('on'); setTimeout(() => soil.remove(), 700); }, 2100);
+  // 青い雫が数粒、植物の上から土へ落ちる
+  const H = plantEl.offsetHeight || 60;
+  for (let i = 0; i < 5; i++) {
+    const d = document.createElement('span');
+    d.className = 'gp-drop';
+    d.innerHTML = dropletSvg(9);
+    d.style.left = `${18 + Math.random() * 64}%`;
+    d.style.top = '0px';
+    plantEl.appendChild(d);
+    const fall = Math.max(20, H - 26);
+    if (d.animate) {
+      const anim = d.animate([
+        { transform: 'translate(-50%, -6px)', opacity: 0 },
+        { transform: 'translate(-50%, 2px)', opacity: 1, offset: 0.25 },
+        { transform: `translate(-50%, ${fall}px)`, opacity: 0.9 },
+      ], { duration: 620 + Math.random() * 260, delay: i * 90, easing: 'ease-in', fill: 'forwards' });
+      anim.onfinish = () => d.remove();
+    } else {
+      setTimeout(() => d.remove(), 900 + i * 90);
+    }
+  }
+}
+function localHeartAtPlant(plantEl, done) {
+  const s = document.createElement('span');
+  s.className = 'gp-heart';
+  s.innerHTML = heartSvg(18);
+  plantEl.appendChild(s);
+  if (s.animate) {
+    const anim = s.animate([
+      { transform: 'translate(-50%, 4px)', opacity: 0 },
+      { transform: 'translate(-50%, -4px)', opacity: 1, offset: 0.35 },
+      { transform: 'translate(-50%, -18px)', opacity: 0 },
+    ], { duration: 950, easing: 'ease-out', fill: 'forwards' });
+    anim.onfinish = () => { s.remove(); done(); };
+  } else {
+    setTimeout(() => { s.remove(); done(); }, 300);
+  }
+}
+function waterPlantForLike(like) {
+  const plantEl = pickWaterTarget();
+  if (!plantEl) return;
+  if (like && like.replay) {
+    replayWaterCount += 1;
+    if (replayWaterCount > 2) return; // 開いた直後の再現は2回まで
+  }
+  const heartEl = document.getElementById('hall-heart');
+  const hr = heartEl ? heartEl.getBoundingClientRect() : null;
+  const pr = plantEl.getBoundingClientRect();
+  const heartVisible = Boolean(hr) && hr.bottom > 0 && hr.top < window.innerHeight && hr.right > 0 && hr.left < window.innerWidth;
+  const plantVisible = pr.bottom > 0 && pr.top < window.innerHeight;
+  if (!heartVisible || !plantVisible) {
+    localHeartAtPlant(plantEl, () => sprinklePlant(plantEl));
+    return;
+  }
+  // 見出しのハートから植物まで、小さなハートが弧を描いて飛ぶ（約1秒）
+  const fly = document.createElement('span');
+  fly.className = 'water-heart-fly';
+  fly.innerHTML = heartSvg(18);
+  const sx = hr.left + hr.width / 2 - 9;
+  const sy = hr.top + hr.height / 2 - 8;
+  fly.style.left = `${sx}px`;
+  fly.style.top = `${sy}px`;
+  document.body.appendChild(fly);
+  if (!fly.animate) { fly.remove(); localHeartAtPlant(plantEl, () => sprinklePlant(plantEl)); return; }
+  const dx = (pr.left + pr.width / 2 - 9) - sx;
+  const dy = (pr.top - 10) - sy;
+  const lift = Math.min(-46, dy * 0.22 - 18);
+  const anim = fly.animate([
+    { transform: 'translate(0, 0)', opacity: 1 },
+    { transform: `translate(${dx * 0.5}px, ${dy * 0.5 + lift}px)`, opacity: 1, offset: 0.55 },
+    { transform: `translate(${dx}px, ${dy}px)`, opacity: 0.95 },
+  ], { duration: 1000, easing: 'ease-in-out', fill: 'forwards' });
+  anim.onfinish = () => { fly.remove(); sprinklePlant(plantEl); };
 }
 function plantElByKind(kind, minStage) {
   const els = [...document.querySelectorAll('.garden-plant')];
