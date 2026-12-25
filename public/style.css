@@ -69,6 +69,23 @@ h1 span:nth-child(5n){color:var(--pink)}
 .card{background:var(--paper);border:var(--outline);border-radius:var(--wonky);padding:19px;margin:0;min-width:0}
 .card h2,.section-title{font-size:22px;line-height:1.35;letter-spacing:.015em;font-weight:900;margin:0 0 15px}
 .section-title{display:inline-block;font-size:27px;background:var(--yellow);border:var(--outline);border-radius:var(--wonky);padding:5px 22px;transform:rotate(-2deg);margin:0 0 20px}
+/* セクション見出しの小さなアイコン: 場所の目印。線の太さ・大きさは全セクション共通 */
+.sec-icon{width:1.14em;height:1.14em;display:inline-block;vertical-align:-.18em;margin-right:.4em;flex:none}
+#hall-section .sec-icon{color:var(--blue)}
+#lobby-section .sec-icon{color:var(--orange)}
+#fishing-section .sec-icon{color:var(--green)}
+#library-section .sec-icon{color:var(--deep)}
+#word-section .sec-icon{color:var(--orange)}
+#news-section .sec-icon{color:var(--blue)}
+#improvements-section .sec-icon{color:var(--soft)}
+#garden-section .sec-icon{color:var(--green)}
+#film-section .sec-icon{color:var(--red)}
+#book-section .sec-icon{color:var(--green)}
+#walking-section .sec-icon{color:var(--blue)}
+#life-section .sec-icon{color:var(--deep)}
+#invitation .sec-icon{color:var(--red)}
+#visitors-section .sec-icon{color:var(--deep)}
+#residents-section .sec-icon{color:var(--deep)}
 .library-card{background:var(--white)}
 .word-main{margin:2px 0 6px}
 .word-text{font-size:clamp(26px,4vw,34px);font-weight:900;line-height:1.2}
