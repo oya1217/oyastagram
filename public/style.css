@@ -77,6 +77,12 @@ h1 span:nth-child(5n){color:var(--pink)}
 .walking-canvas{display:block;width:100%;height:auto;border:var(--outline);border-radius:4px 9px 6px 12px;background:#f8f2df}
 .walking-info{font-size:14px;margin:10px 0 0;font-variant-numeric:tabular-nums}
 .quote-text{font-size:clamp(24px,3.6vw,32px);font-weight:900;line-height:1.6;margin:2px 0 8px}
+.quiz-question{font-size:clamp(20px,3vw,26px);font-weight:900;line-height:1.6;margin:2px 0 14px}
+.quiz-choices{display:flex;gap:12px;flex-wrap:wrap}
+.quiz-choices button{flex:1 1 120px;font-size:18px;padding:12px 15px}
+.quiz-verdict{font-size:16px;font-weight:700;line-height:1.7;margin:0 0 8px}
+.quiz-counts{font-size:15px;line-height:1.8;margin:0;font-variant-numeric:tabular-nums}
+.quiz-counts .quiz-side{font-weight:900}
 .quote-by{font-size:14px;color:var(--soft);margin:0;text-align:right}
 .paper-entry{border-top:2px dashed var(--soft);padding:13px 2px 11px}
 .paper-entry:first-child{border-top:none;padding-top:0}

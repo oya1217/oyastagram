@@ -2623,6 +2623,84 @@ async function loadQuote() {
   }
 }
 
+// 今日の2択（/api/quiz）。ふたつとも正解であり、間違えである問い。
+// 人間は1日1回だけ（localStorage でこの端末ぶんを守る）。答える前は
+// 票数を見せない（選ぶ瞬間を曇らせないため）。答えたあとは、自分の選択と
+// ひと言、それに住人（架空）＋人間の両方の票数を出す。
+const QUIZ_LS_KEY = 'oyastagram_quiz_vote';
+function quizSavedVote() {
+  try {
+    const v = JSON.parse(localStorage.getItem(QUIZ_LS_KEY) || 'null');
+    return v && v.date && (v.choice === 'yes' || v.choice === 'no') ? v : null;
+  } catch { return null; }
+}
+function renderQuiz(box, quiz, myChoice) {
+  if (!quiz || !quiz.question) {
+    box.innerHTML = '<p class="muted">今日の2択はお休みです。</p>';
+    return;
+  }
+  const q = quiz.question;
+  if (!myChoice) {
+    box.innerHTML = `<p class="quiz-question">${esc(q.text)}</p>
+      <div class="quiz-choices">
+        <button type="button" data-quiz-choice="yes">はい</button>
+        <button type="button" data-quiz-choice="no">いいえ</button>
+      </div>`;
+    box.querySelectorAll('[data-quiz-choice]').forEach((btn) => {
+      btn.addEventListener('click', () => castQuizVote(btn.dataset.quizChoice));
+    });
+    return;
+  }
+  const r = quiz.residents || { yes: 0, no: 0 };
+  const h = quiz.human_today || { yes: 0, no: 0 };
+  const mine = myChoice === 'yes' ? 'はい' : 'いいえ';
+  box.innerHTML = `<p class="quiz-question">${esc(q.text)}</p>
+    <p class="quiz-verdict">あなたは『${mine}』を選びました。それが正解で、間違いです。</p>
+    <p class="quiz-counts"><span class="quiz-side">はい</span> ${r.yes + h.yes}票（住人${r.yes}票・人間${h.yes}票）<br><span class="quiz-side">いいえ</span> ${r.no + h.no}票（住人${r.no}票・人間${h.no}票）</p>`;
+}
+async function castQuizVote(choice) {
+  const box = $('#quiz');
+  if (!box) return;
+  box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+  try {
+    const j = await (await fetch('/api/quiz/vote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ choice }),
+    })).json();
+    const quiz = j && j.quiz;
+    if (j && j.ok && quiz) {
+      try {
+        localStorage.setItem(QUIZ_LS_KEY, JSON.stringify({ date: quiz.question.date, choice }));
+      } catch {}
+      renderQuiz(box, quiz, choice);
+    } else {
+      // ボット扱い等で記録されなかった場合は、票数なしで選択だけ確定させる
+      try {
+        localStorage.setItem(QUIZ_LS_KEY, JSON.stringify({ date: quizStateCache?.question?.date || '', choice }));
+      } catch {}
+      if (quizStateCache) renderQuiz(box, quizStateCache, choice);
+    }
+  } catch {
+    box.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+  }
+}
+let quizStateCache = null;
+async function loadQuiz() {
+  const box = $('#quiz');
+  if (!box) return;
+  try {
+    const j = await (await fetch('/api/quiz')).json();
+    const quiz = j && j.quiz;
+    quizStateCache = quiz;
+    const saved = quizSavedVote();
+    const mine = saved && quiz && saved.date === quiz.question.date ? saved.choice : null;
+    renderQuiz(box, quiz, mine);
+  } catch {
+    box.innerHTML = '<p class="muted">2択を取得できませんでした。</p>';
+  }
+}
+
 // 資料室の棚（/api/papers）。新しい順に、タイトル＋著者・年・出典＋1行メモ。
 async function loadPapers() {
   const box = $('#papers');
@@ -2839,6 +2917,7 @@ loadLobby();
 loadFishing();
 loadWord();
 loadQuote();
+loadQuiz();
 loadPapers();
 loadWalking();
 loadStats();

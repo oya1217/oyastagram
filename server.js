@@ -26,6 +26,7 @@ const { isEventLines, listEvents } = require('./lib/events');
 const { getWeather, getLastError } = require('./lib/weather');
 const { todaysWord } = require('./lib/word');
 const { todaysQuote } = require('./lib/quote');
+const { quizState, castVote } = require('./lib/quiz');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -435,6 +436,25 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/word') { return sendJson(res, 200, { word: todaysWord() }); }
     // 今日の格言（data/quotes.json から JST の日付で決定的に選ぶ日替わり）。
     if (req.method === 'GET' && p === '/api/quote') { return sendJson(res, 200, { quote: todaysQuote() }); }
+    // 今日の2択（data/quiz.json から JST の日付で決定的に選ぶ日替わり）。
+    // 住人30人（架空）の割れ方は、その日の問いと人間の累積票ドリフトから
+    // サーバー側で決定的に数える。人間の票は visits の予約キーで保存。
+    if (req.method === 'GET' && p === '/api/quiz') {
+      const quiz = await quizState(store);
+      return sendJson(res, 200, { quiz });
+    }
+    // 今日の2択への人間の1票。1日1回はクライアント（localStorage）が守り、
+    // サーバーは集計だけを持つ。ボットらしいUAは来館カウンターと同じく数えない。
+    if (req.method === 'POST' && p === '/api/quiz/vote') {
+      const ua = req.headers['user-agent'] || '';
+      if (isBotUserAgent(ua)) return sendJson(res, 200, { ok: false, skipped: 'bot' });
+      const b = await readJson(req);
+      if (b.choice !== 'yes' && b.choice !== 'no') {
+        return sendJson(res, 400, { error: 'choice must be "yes" or "no"' });
+      }
+      const quiz = await castVote(store, b.choice);
+      return sendJson(res, 200, { ok: true, quiz });
+    }
     if (req.method === 'GET' && p === '/api/hall-talk') {
       pokeResidentLife();
       // 釣り場のラリーと出来事ログは別枠なので、ここでは除く。
