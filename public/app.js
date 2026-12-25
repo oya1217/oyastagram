@@ -3147,6 +3147,228 @@ if (navMore) {
   });
 }
 
+// ---- 庭（植物と生き物） ----
+// /api/garden が返す実データ（植えた記録・いいねの蓄積・実在の合計から
+// サーバー側で導いた段階）だけを描く。ここでは成長を計算しない。
+const FLOWER_ART = {
+  'チューリップ': { petal: '#ef5b6b', shape: 'tulip' },
+  'パンジー': { petal: '#7a5fd0', shape: 'round' },
+  'さくら': { petal: '#f7a8c4', shape: 'round' },
+  'ひまわり': { petal: '#ffc93c', shape: 'sun' },
+  'あさがお': { petal: '#6a7fd7', shape: 'trumpet' },
+  'あじさい': { petal: '#7d9bdb', shape: 'cluster' },
+  'コスモス': { petal: '#f78fb8', shape: 'round' },
+  'きんもくせい': { petal: '#f59e42', shape: 'cluster' },
+  '椿': { petal: '#e5443c', shape: 'round' },
+  '水仙': { petal: '#f7efda', shape: 'round' },
+  '梅': { petal: '#f2b8d0', shape: 'round' },
+};
+function plantSvg(p) {
+  const ink = '#26221c';
+  const leaf = '#4caf6d';
+  const stem = '#3e7d4e';
+  const dry = '#b08954';
+  const withered = p.state === 'withered';
+  const line = withered ? dry : stem;
+  const mound = (cx, cy, rx) => `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="4.5" fill="#c9a86a" stroke="${ink}" stroke-width="1.6"/>`;
+  const sprout = (cx, gy, s) => `<path d="M${cx} ${gy} v-${10 * s}" stroke="${line}" stroke-width="2.4" stroke-linecap="round"/><path d="M${cx} ${gy - 6 * s} q-${7 * s} ${-5 * s} ${-9 * s} ${-1 * s} q${4 * s} ${6 * s} ${9 * s} ${1 * s} Z" fill="${withered ? dry : leaf}" stroke="${ink}" stroke-width="1.4"/><path d="M${cx} ${gy - 8 * s} q${7 * s} ${-5 * s} ${9 * s} ${-1 * s} q${-4 * s} ${6 * s} ${-9 * s} ${1 * s} Z" fill="${withered ? dry : leaf}" stroke="${ink}" stroke-width="1.4"/>`;
+  if (p.kind === 'tree') {
+    const W = 90; const H = 110; const gy = 102;
+    if (p.stage <= 0) return `<svg viewBox="0 0 ${W} ${H}" width="44" aria-hidden="true">${mound(45, gy, 14)}<ellipse cx="45" cy="${gy - 4}" rx="3.4" ry="2.6" fill="#8a5a33" stroke="${ink}" stroke-width="1.4"/></svg>`;
+    if (p.stage === 1) return `<svg viewBox="0 0 ${W} ${H}" width="44" aria-hidden="true">${mound(45, gy, 14)}${sprout(45, gy, 1.6)}</svg>`;
+    const conf = { 2: { w: 62, trunkW: 6, trunkTop: 64, can: [[45, 50, 17], [31, 59, 11], [59, 59, 11]] },
+                   3: { w: 92, trunkW: 9, trunkTop: 52, can: [[45, 38, 22], [27, 51, 15], [63, 51, 15]] },
+                   4: { w: 122, trunkW: 12, trunkTop: 44, can: [[45, 32, 27], [23, 47, 18], [67, 47, 18], [45, 52, 19]] } }[p.stage] || {};
+    const can = (conf.can || []).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#57a773" stroke="${ink}" stroke-width="2.2"/>`).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" width="${conf.w || 62}" aria-hidden="true">${mound(45, gy, 16)}<path d="M${45 - conf.trunkW / 2} ${gy} v-${gy - conf.trunkTop} h${conf.trunkW} v${gy - conf.trunkTop} Z" fill="#8a5a33" stroke="${ink}" stroke-width="2"/>${can}</svg>`;
+  }
+  if (p.kind === 'grass') {
+    const gy = 58;
+    const blade = (x, h, lean, col) => `<path d="M${x} ${gy} Q ${x + lean} ${gy - h / 2} ${x + lean * 1.7} ${gy - h}" fill="none" stroke="${col}" stroke-width="2.6" stroke-linecap="round"/>`;
+    let inner = mound(30, gy, 13);
+    if (p.stage <= 0) inner += `<ellipse cx="30" cy="${gy - 3}" rx="3" ry="2.2" fill="#8a5a33" stroke="${ink}" stroke-width="1.3"/>`;
+    else if (withered) inner += blade(24, 12, -5, dry) + blade(30, 15, 1, dry) + blade(36, 11, 6, dry);
+    else if (p.stage === 1) inner += blade(27, 11, -3, leaf) + blade(34, 14, 3, leaf);
+    else if (p.stage === 2) inner += blade(22, 19, -5, leaf) + blade(28, 24, -2, leaf) + blade(34, 22, 3, leaf) + blade(39, 16, 6, leaf);
+    else inner += blade(20, 25, -6, leaf) + blade(25, 31, -3, leaf) + blade(30, 34, 0, leaf) + blade(35, 29, 4, leaf) + blade(40, 22, 7, leaf)
+      + `<circle cx="25" cy="29" r="2" fill="#fff6dd" stroke="${ink}" stroke-width="1"/><circle cx="36" cy="33" r="2" fill="#ffd94d" stroke="${ink}" stroke-width="1"/>`;
+    return `<svg viewBox="0 0 60 64" width="40" aria-hidden="true">${inner}</svg>`;
+  }
+  // 花
+  const art = FLOWER_ART[p.species] || { petal: '#f78fb8', shape: 'round' };
+  const gy = 58;
+  let inner = mound(30, gy, 13);
+  if (p.stage <= 0) {
+    inner += `<ellipse cx="30" cy="${gy - 3}" rx="3" ry="2.2" fill="#8a5a33" stroke="${ink}" stroke-width="1.3"/>`;
+  } else if (p.stage === 1) {
+    inner += sprout(30, gy, 1);
+  } else {
+    inner += `<path d="M30 ${gy} V30" stroke="${line}" stroke-width="2.6" stroke-linecap="round"/>`
+      + `<path d="M30 44 q-9 -5 -12 -1 q3 6 12 4 Z" fill="${withered ? dry : leaf}" stroke="${ink}" stroke-width="1.4"/>`
+      + `<path d="M30 38 q9 -5 12 -1 q-3 6 -12 4 Z" fill="${withered ? dry : leaf}" stroke="${ink}" stroke-width="1.4"/>`;
+    if (p.stage === 2) {
+      inner += `<circle cx="30" cy="23" r="6" fill="${art.petal}" stroke="${ink}" stroke-width="1.8"/><path d="M25 27 q5 4 10 0 l-2 5 h-6 Z" fill="${withered ? dry : leaf}" stroke="${ink}" stroke-width="1.3"/>`;
+    } else if (withered) {
+      inner += `<g transform="rotate(26 30 30)"><circle cx="30" cy="22" r="7" fill="#b8a88f" stroke="${ink}" stroke-width="1.8"/><circle cx="30" cy="22" r="3" fill="#8a7a5f"/></g>`;
+    } else if (art.shape === 'tulip') {
+      inner += `<path d="M21 30 V11 l5.5 5 L30 9 l3.5 7 L39 11 v19 c0 5.5 -4 9 -9 9 s-9 -3.5 -9 -9 Z" fill="${art.petal}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
+    } else if (art.shape === 'sun') {
+      let petals = '';
+      for (let i = 0; i < 8; i++) petals += `<ellipse cx="30" cy="8" rx="4" ry="8.5" fill="${art.petal}" stroke="${ink}" stroke-width="1.5" transform="rotate(${i * 45} 30 19)"/>`;
+      inner += petals + `<circle cx="30" cy="19" r="7" fill="#7a4a21" stroke="${ink}" stroke-width="1.8"/>`;
+    } else if (art.shape === 'trumpet') {
+      inner += `<path d="M19 9 L41 9 L33 25 Q30 28.5 27 25 Z" fill="${art.petal}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/><path d="M30 30 q10 2 12 -6" fill="none" stroke="${line}" stroke-width="2" stroke-linecap="round"/>`;
+    } else if (art.shape === 'cluster') {
+      const dots = [[30, 12], [22, 17], [38, 17], [26, 21], [34, 21], [30, 19], [24, 12], [36, 12]];
+      inner += dots.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.4" fill="${art.petal}" stroke="${ink}" stroke-width="1.4"/>`).join('')
+        + `<circle cx="30" cy="16" r="2" fill="#fff6dd"/>`;
+    } else {
+      const offs = [[0, -8], [7.6, -2.5], [4.7, 6.5], [-4.7, 6.5], [-7.6, -2.5]];
+      inner += offs.map(([dx, dy]) => `<circle cx="${30 + dx}" cy="${19 + dy}" r="6.4" fill="${art.petal}" stroke="${ink}" stroke-width="1.6"/>`).join('')
+        + `<circle cx="30" cy="19" r="3.8" fill="#ffcf3f" stroke="${ink}" stroke-width="1.4"/>`;
+    }
+  }
+  return `<svg viewBox="0 0 60 64" width="46" aria-hidden="true">${inner}</svg>`;
+}
+
+const CREATURE_ART = {
+  bee: `<svg viewBox="0 0 48 40" width="30" aria-hidden="true"><ellipse cx="22" cy="15" rx="8" ry="6" fill="#fffefa" opacity=".85" stroke="#26221c" stroke-width="1.4" transform="rotate(-24 22 15)"/><ellipse cx="33" cy="14" rx="7" ry="5" fill="#fffefa" opacity=".85" stroke="#26221c" stroke-width="1.4" transform="rotate(20 33 14)"/><ellipse cx="26" cy="26" rx="12" ry="8.5" fill="#ffd94d" stroke="#26221c" stroke-width="2"/><path d="M21 18.5 v15 M29 18 v16" stroke="#26221c" stroke-width="3.4"/><path d="M13 24 l-5 2 5 3 Z" fill="#26221c"/></svg>`,
+  butterfly: `<svg viewBox="0 0 48 40" width="34" aria-hidden="true"><ellipse cx="14" cy="13" rx="10" ry="7" fill="#f78fb8" stroke="#26221c" stroke-width="1.8" transform="rotate(-28 14 13)"/><ellipse cx="34" cy="13" rx="10" ry="7" fill="#f78fb8" stroke="#26221c" stroke-width="1.8" transform="rotate(28 34 13)"/><ellipse cx="16" cy="27" rx="8" ry="5.6" fill="#f6a6c5" stroke="#26221c" stroke-width="1.6" transform="rotate(24 16 27)"/><ellipse cx="32" cy="27" rx="8" ry="5.6" fill="#f6a6c5" stroke="#26221c" stroke-width="1.6" transform="rotate(-24 32 27)"/><ellipse cx="24" cy="20" rx="3" ry="9" fill="#26221c"/></svg>`,
+  ladybug: `<svg viewBox="0 0 40 34" width="22" aria-hidden="true"><path d="M6 26 a14 12 0 0 1 28 0 Z" fill="#ef322f" stroke="#26221c" stroke-width="2"/><path d="M20 14 v12" stroke="#26221c" stroke-width="2"/><circle cx="13" cy="21" r="2.2" fill="#26221c"/><circle cx="26" cy="19" r="2.2" fill="#26221c"/><circle cx="20" cy="25" r="1.8" fill="#26221c"/><circle cx="20" cy="10" r="4.6" fill="#26221c"/></svg>`,
+  dragonfly: `<svg viewBox="0 0 64 36" width="46" aria-hidden="true"><ellipse cx="20" cy="10" rx="13" ry="4" fill="#dff3ff" opacity=".8" stroke="#26221c" stroke-width="1.3" transform="rotate(-16 20 10)"/><ellipse cx="21" cy="25" rx="13" ry="4" fill="#dff3ff" opacity=".8" stroke="#26221c" stroke-width="1.3" transform="rotate(14 21 25)"/><ellipse cx="45" cy="9" rx="11" ry="3.6" fill="#dff3ff" opacity=".8" stroke="#26221c" stroke-width="1.3" transform="rotate(14 45 9)"/><ellipse cx="46" cy="24" rx="11" ry="3.6" fill="#dff3ff" opacity=".8" stroke="#26221c" stroke-width="1.3" transform="rotate(-12 46 24)"/><path d="M14 18 Q32 15 58 17" fill="none" stroke="#2e9e8f" stroke-width="4.4" stroke-linecap="round"/><circle cx="12" cy="18" r="4.6" fill="#2e9e8f" stroke="#26221c" stroke-width="1.6"/></svg>`,
+  sparrow: `<svg viewBox="0 0 48 40" width="36" aria-hidden="true"><path d="M8 30 L2 36 L14 35 Z" fill="#8a6242" stroke="#26221c" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="26" cy="24" rx="14" ry="10.5" fill="#a9805a" stroke="#26221c" stroke-width="2"/><ellipse cx="29" cy="27" rx="8.5" ry="6" fill="#e8dcc4"/><circle cx="37" cy="14" r="7.4" fill="#a9805a" stroke="#26221c" stroke-width="2"/><path d="M44 13 l6 2 -6 2.6 Z" fill="#f59e42" stroke="#26221c" stroke-width="1.3" stroke-linejoin="round"/><circle cx="39" cy="12.6" r="1.5" fill="#26221c"/><path d="M20 20 q6 -4 11 -1" fill="none" stroke="#26221c" stroke-width="1.6"/></svg>`,
+  swallow: `<svg viewBox="0 0 64 36" width="54" aria-hidden="true"><path d="M4 12 Q18 3 30 12 Q34 15 38 12 Q50 3 60 12 Q46 15 38 19 L33 27 L31 20 Q28 17 22 16 Q12 15 4 12 Z" fill="#2b3a55"/></svg>`,
+  cat: `<svg viewBox="0 0 64 44" width="52" aria-hidden="true"><ellipse cx="30" cy="30" rx="19" ry="11" fill="#f2a65a" stroke="#26221c" stroke-width="2"/><path d="M14 24 q-8 8 2 14 q4 2 8 1 q-9 -4 -10 -15 Z" fill="#f2a65a" stroke="#26221c" stroke-width="1.8"/><circle cx="47" cy="24" r="9.5" fill="#f2a65a" stroke="#26221c" stroke-width="2"/><path d="M41 17 l-2 -6 7 3 Z M52 16 l3 -5 2 7 Z" fill="#f2a65a" stroke="#26221c" stroke-width="1.6" stroke-linejoin="round"/><path d="M42 25 q3 2.4 6 0" fill="none" stroke="#26221c" stroke-width="1.7" stroke-linecap="round"/><path d="M24 21 q1 6 -1 11 M31 20 q1 7 0 12" stroke="#d9833b" stroke-width="2.4" fill="none"/></svg>`,
+};
+const gardenReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let gardenData = null;
+let gardenCreatureIds = '';
+const freeCreatures = {}; // id -> { el, x, y, timer }
+
+function gardenAnchor(anchor) {
+  if (!anchor) return null;
+  return anchor.startsWith('.') ? document.querySelector(anchor) : document.getElementById(anchor);
+}
+function renderGardenPlants() {
+  if (!gardenData) return;
+  document.querySelectorAll('.garden-plant').forEach((el) => el.remove());
+  const spotById = new Map((gardenData.spots || []).map((s) => [s.id, s]));
+  for (const p of gardenData.plants || []) {
+    const spot = spotById.get(p.spot);
+    if (!spot) continue;
+    const host = gardenAnchor(spot.anchor);
+    if (!host) continue;
+    const div = document.createElement('div');
+    div.className = `garden-plant gp-${spot.id}`;
+    div.dataset.seq = p.seq; div.dataset.kind = p.kind; div.dataset.stage = p.stage;
+    div.title = p.planted_by ? `${p.species}（${p.planted_by}が植えました）` : p.species;
+    div.innerHTML = plantSvg(p) + (p.kind !== 'grass' ? `<span class="gp-label">${esc(p.species)}</span>` : '');
+    host.appendChild(div);
+  }
+}
+function plantElByKind(kind, minStage) {
+  const els = [...document.querySelectorAll('.garden-plant')];
+  return els.find((el) => el.dataset.kind === kind && Number(el.dataset.stage || 0) >= (minStage || 0)) || null;
+}
+function clearCreatures() {
+  document.querySelectorAll('.creature, .creature-anchored').forEach((el) => el.remove());
+  for (const k of Object.keys(freeCreatures)) { clearInterval(freeCreatures[k].timer); delete freeCreatures[k]; }
+  gardenCreatureIds = '';
+}
+function renderGardenCreatures() {
+  if (!gardenData || gardenReduced) return;
+  const ids = (gardenData.creatures || []).map((c) => c.id).join(',');
+  if (ids === gardenCreatureIds) return;
+  clearCreatures();
+  gardenCreatureIds = ids;
+  const layer = document.getElementById('creature-layer');
+  for (const c of gardenData.creatures || []) {
+    const art = CREATURE_ART[c.id];
+    if (!art) continue;
+    if (c.id === 'sparrow') {
+      const tree = plantElByKind('tree', 2);
+      if (!tree) continue;
+      const d = document.createElement('div');
+      d.className = 'creature-anchored';
+      d.style.cssText = 'left:50%;top:-16px;transform:translateX(-50%)';
+      d.innerHTML = `<span class="bob" style="display:block">${art}</span>`;
+      tree.appendChild(d);
+    } else if (c.id === 'ladybug') {
+      const host = plantElByKind('flower', 3) || plantElByKind('grass', 2) || plantElByKind('tree', 1);
+      if (!host) continue;
+      const d = document.createElement('div');
+      d.className = 'creature-anchored';
+      d.style.cssText = 'right:-4px;bottom:2px';
+      d.innerHTML = `<span class="crawl" style="display:block">${art}</span>`;
+      host.appendChild(d);
+    } else if (c.id === 'dragonfly') {
+      const pond = document.getElementById('pond');
+      if (!pond) continue;
+      const d = document.createElement('div');
+      d.className = 'creature-anchored';
+      d.style.cssText = 'left:56%;top:16%';
+      d.innerHTML = `<span class="drift" style="display:block">${art}</span>`;
+      pond.appendChild(d);
+    } else if (c.id === 'cat') {
+      const footer = document.querySelector('.site-footer');
+      if (!footer) continue;
+      const d = document.createElement('div');
+      d.className = 'creature-anchored';
+      d.style.cssText = 'right:16px;bottom:8px;text-align:center';
+      d.innerHTML = `<span class="zzz" style="display:block">Z</span><span class="nap" style="display:block">${art}</span>`;
+      footer.appendChild(d);
+    } else if (layer && (c.id === 'bee' || c.id === 'butterfly')) {
+      const d = document.createElement('div');
+      d.className = 'creature';
+      d.style.cssText = 'left:40%;top:30%;transition:left 5s ease-in-out,top 5s ease-in-out';
+      d.innerHTML = `<span class="bob" style="display:block">${art}</span>`;
+      layer.appendChild(d);
+      const st = { el: d, timer: null };
+      const move = () => {
+        let x; let y;
+        if (c.id === 'bee') {
+          const blooms = [...document.querySelectorAll('.garden-plant')].filter((el) => el.dataset.kind === 'flower' && Number(el.dataset.stage || 0) >= 3);
+          const t = blooms.length ? blooms[Math.floor(Math.random() * blooms.length)] : plantElByKind('flower', 0);
+          if (t) { const r = t.getBoundingClientRect(); x = r.left + r.width / 2 - 15; y = r.top - 26; }
+        }
+        if (x === undefined) { x = window.innerWidth * (0.12 + Math.random() * 0.7); y = window.innerHeight * (0.15 + Math.random() * 0.5); }
+        d.style.left = `${Math.max(4, Math.min(window.innerWidth - 44, x))}px`;
+        d.style.top = `${Math.max(4, Math.min(window.innerHeight - 48, y))}px`;
+      };
+      move();
+      st.timer = setInterval(move, c.id === 'bee' ? 4200 : 6500);
+      freeCreatures[c.id] = st;
+    } else if (layer && c.id === 'swallow') {
+      const d = document.createElement('div');
+      d.className = 'creature';
+      d.style.cssText = 'left:0;top:9%;opacity:0';
+      d.innerHTML = art;
+      layer.appendChild(d);
+      const st = { el: d, timer: null };
+      const fly = () => {
+        d.style.transition = 'none'; d.style.transform = 'translateX(-90px)'; d.style.opacity = '0';
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          d.style.transition = 'transform 9s linear, opacity .8s';
+          d.style.opacity = '1';
+          d.style.transform = `translateX(${window.innerWidth + 120}px)`;
+        }));
+      };
+      fly();
+      st.timer = setInterval(fly, 55000);
+      freeCreatures[c.id] = st;
+    }
+  }
+}
+async function loadGarden() {
+  try {
+    const r = await fetch('/api/garden');
+    if (!r.ok) return;
+    gardenData = await r.json();
+    renderGardenPlants();
+    renderGardenCreatures();
+  } catch { /* 庭が読めなくても本体は止めない */ }
+}
+
 loadSkill();
 loadSince();
 loadWeather();
@@ -3173,6 +3395,10 @@ const deferBelowFold = () => {
   loadBook();
   loadWalking();
   loadStats();
+  loadGarden();
+  // 広間などのシーン再描画で植物が消えた場合に備え、少し後にもう一度描く
+  setTimeout(() => { renderGardenPlants(); renderGardenCreatures(); }, 6000);
+  setInterval(loadGarden, 120000);
 };
 if ('requestIdleCallback' in window) requestIdleCallback(deferBelowFold, { timeout: 1500 });
 else setTimeout(deferBelowFold, 700);

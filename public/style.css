@@ -553,3 +553,40 @@ html[data-phase="deep"] .title-area::before{opacity:1}
    文字ごとの傾き（transform）は元の指定のまま残し、色だけを上書きする。 */
 h1.site-title{color:#fff6dd}
 h1.site-title span,h1.site-title span:nth-child(3n),h1.site-title span:nth-child(5n){color:#fff6dd}
+
+/* ---- 庭（植物と生き物） ----
+   植物は各セクションの隅に絶対配置で静かに生える。作品や文章を隠さない。
+   生き物は fixed の薄い層（自由に飛ぶもの）と、植物・セクションに
+   くっつくものとに分ける。どちらも pointer-events は持たない。 */
+#hall-section,#lobby-section,#fishing-section,#library-section,#walking-section,#invitation,#residents-section,#feed,.site-footer{position:relative}
+#pond,#lobby{position:relative}
+.garden-plant{position:absolute;z-index:3;pointer-events:none;line-height:0;text-align:center}
+.garden-plant .gp-label{display:block;margin-top:1px;font-size:9px;line-height:1.2;color:#6b6252;letter-spacing:.04em}
+.gp-hall-l{left:10px;bottom:6px}
+.gp-hall-r{right:10px;bottom:6px}
+.gp-lobby-l{left:10px;bottom:6px}
+.gp-lobby-r{right:10px;bottom:6px}
+.gp-pond-l{left:12px;bottom:8px}
+.gp-pond-r{right:12px;bottom:8px}
+.gp-library-tr{right:14px;top:12px}
+.gp-feed-tr{right:8px;top:2px}
+.gp-walking-tr{right:14px;top:12px}
+.gp-invitation-tr{right:14px;top:12px}
+.gp-residents-tr{right:14px;top:12px}
+.gp-footer-l{left:16px;bottom:10px}
+.creature-layer{position:fixed;inset:0;z-index:26;pointer-events:none;overflow:hidden}
+.creature{position:absolute;line-height:0;pointer-events:none}
+.creature-anchored{position:absolute;z-index:4;line-height:0;pointer-events:none}
+@keyframes creature-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes creature-drift{0%,100%{transform:translate(0,0)}50%{transform:translate(14px,-8px)}}
+@keyframes creature-crawl{0%,100%{transform:translateX(0)}50%{transform:translateX(16px)}}
+@keyframes creature-nap{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+@keyframes creature-zzz{0%{opacity:0;transform:translateY(0)}30%{opacity:.8}100%{opacity:0;transform:translateY(-14px)}}
+.creature .bob{animation:creature-bob 3.2s ease-in-out infinite}
+.creature-anchored .drift{animation:creature-drift 9s ease-in-out infinite}
+.creature-anchored .crawl{animation:creature-crawl 26s ease-in-out infinite}
+.creature-anchored .nap{animation:creature-nap 4.5s ease-in-out infinite;transform-origin:50% 90%}
+.creature-anchored .zzz{animation:creature-zzz 4.5s ease-in-out infinite;font-size:11px;color:#6b6252}
+@media (prefers-reduced-motion: reduce){
+  .creature-layer,.creature-anchored{display:none}
+}
