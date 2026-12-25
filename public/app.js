@@ -3159,9 +3159,8 @@ const FLOWER_ART = {
   'あじさい': { petal: '#7d9bdb', shape: 'cluster' },
   'コスモス': { petal: '#f78fb8', shape: 'round' },
   'きんもくせい': { petal: '#f59e42', shape: 'cluster' },
-  '椿': { petal: '#e5443c', shape: 'round' },
   '水仙': { petal: '#f7efda', shape: 'round' },
-  '梅': { petal: '#f2b8d0', shape: 'round' },
+  '福寿草': { petal: '#ffd94d', shape: 'round' },
 };
 function plantSvg(p) {
   const ink = '#26221c';
@@ -3180,7 +3179,15 @@ function plantSvg(p) {
                    3: { w: 92, trunkW: 9, trunkTop: 52, can: [[45, 38, 22], [27, 51, 15], [63, 51, 15]] },
                    4: { w: 122, trunkW: 12, trunkTop: 44, can: [[45, 32, 27], [23, 47, 18], [67, 47, 18], [45, 52, 19]] } }[p.stage] || {};
     const can = (conf.can || []).map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#57a773" stroke="${ink}" stroke-width="2.2"/>`).join('');
-    return `<svg viewBox="0 0 ${W} ${H}" width="${conf.w || 62}" aria-hidden="true">${mound(45, gy, 16)}<path d="M${45 - conf.trunkW / 2} ${gy} v-${gy - conf.trunkTop} h${conf.trunkW} v${gy - conf.trunkTop} Z" fill="#8a5a33" stroke="${ink}" stroke-width="2"/>${can}</svg>`;
+    // 花を付ける木（椿・梅）は、開花期だけ樹冠に花を描く。色はサーバーが渡す。
+    let blossoms = '';
+    if (p.blooming) {
+      const bc = p.bloom_color || '#e5443c';
+      const offs = [[-0.38, -0.18], [0.3, -0.34], [0.02, 0.3], [-0.12, 0.02], [0.42, 0.18]];
+      blossoms = (conf.can || []).map(([x, y, r]) => offs.map(([dx, dy]) =>
+        `<circle cx="${(x + dx * r).toFixed(1)}" cy="${(y + dy * r).toFixed(1)}" r="${Math.max(2.2, r * 0.17).toFixed(1)}" fill="${bc}" stroke="${ink}" stroke-width="1.1"/>`).join('')).join('');
+    }
+    return `<svg viewBox="0 0 ${W} ${H}" width="${conf.w || 62}" aria-hidden="true">${mound(45, gy, 16)}<path d="M${45 - conf.trunkW / 2} ${gy} v-${gy - conf.trunkTop} h${conf.trunkW} v${gy - conf.trunkTop} Z" fill="#8a5a33" stroke="${ink}" stroke-width="2"/>${can}${blossoms}</svg>`;
   }
   if (p.kind === 'grass') {
     const gy = 58;
