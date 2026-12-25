@@ -2929,9 +2929,20 @@ startRoam();
   const el = document.getElementById('life-seconds');
   if (!el) return;
   const END_MS = 3094136197680;
+  // 幼少期の写真20枚（作者本人から提供）。秒数のtickと同じ瞬間に、残り秒数から決まる1枚へ切り替える（20秒で1周）。
+  const photo = document.getElementById('life-photo');
+  const PHOTOS = [];
+  for (let i = 1; i <= 20; i++) PHOTOS.push('/life-photos/' + String(i).padStart(2, '0') + '.jpg');
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (photo && !reduced) PHOTOS.forEach(src => { const im = new Image(); im.src = src; });
+  let shown = -1;
   function tick() {
     const rest = Math.max(0, Math.floor((END_MS - Date.now()) / 1000));
     el.textContent = rest.toLocaleString('en-US');
+    if (photo && !reduced) {
+      const idx = rest % PHOTOS.length;
+      if (idx !== shown) { shown = idx; photo.src = PHOTOS[idx]; }
+    }
   }
   tick();
   setInterval(tick, 1000);
