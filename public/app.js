@@ -763,9 +763,11 @@ function fitBubble(b) {
   if (!b || !b.isConnected) return;
   const stage = b.closest('.hall, .lobby, .pond');
   if (!stage) { fitBubblePage(b); return; } // ページを歩く住人の吹き出しは画面基準で補正する
-  // 横幅は舞台の幅に合わせて決める（小さな反応・音の吹き出しは元の上限のまま）
+  // 横幅は舞台の幅に合わせて決める（小さな反応・音の吹き出しは元の上限のまま）。
+  // 釣り場の吹き出しは、ゆっくり読めるよう少し広く取る。
   if (!b.classList.contains('lb-react') && !b.classList.contains('lb-mini')) {
-    b.style.maxWidth = Math.max(150, Math.min(230, stage.clientWidth - 24)) + 'px';
+    const capW = stage.classList.contains('pond') ? 280 : 230;
+    b.style.maxWidth = Math.max(150, Math.min(capW, stage.clientWidth - 24)) + 'px';
   }
   const sr = stage.getBoundingClientRect();
   let r = b.getBoundingClientRect();
@@ -2149,7 +2151,8 @@ function playLatestTalk(box) {
 // 広間（静かに見る）・ロビー（おしゃべり）に並ぶ第三の場所で、旧「住人の
 // おしゃべり」欄の位置にある。サーバー側で生成・保存されたラリー
 // （/api/fishing-talk）が池のほとりでゆっくり再生され、最近のラリーは
-// 下のログで読み返せる。人は静かに出入りし、ときどき一人で釣っている。
+// 下のログで読み返せる。釣り人は席に座ったら長くそこにいて、
+// ページを歩く散歩者はこの場所には入ってこない（静けさの担保）。
 // 波紋と魚の跳ねは小さな出来事。ロビーのライブ会話には影響しない。
 const POND_PHASE_RANGE = { morning: [1, 3], day: [2, 4], evening: [2, 3], night: [1, 2], deep: [0, 1] };
 const POND_SPOTS = [
@@ -2159,6 +2162,10 @@ const POND_SPOTS = [
 let FS = null; // 釣り場の状態 { people: Map, pool, rallies, target, ... }
 const fsCtl = { bubble: null, bubbleP: null, timer: null, playing: false, participants: new Set(), lastRally: null };
 const FS_ROLE_TAGS = { '芹沢': '専門家', '桐谷': '哲学者' };
+// 釣り場は「ゆっくりした時間」の場所。座った釣り人は、最低でも
+// 数分はその席を離れない（広間の通りすがりとは時間の単位が違う）。
+const FS_STAY_MIN = 210000; // 3分半
+const FS_STAY_MAX = 480000; // 8分
 
 function pondPhaseRange() {
   return POND_PHASE_RANGE[document.documentElement.dataset.phase] || POND_PHASE_RANGE.day;
@@ -2206,7 +2213,7 @@ function fsAddFisher(name) {
   const spot = POND_SPOTS.find((s) => !s.taken);
   if (!spot) return null;
   spot.taken = name;
-  const p = { name, side: spot.side, spot, el: null, leaving: false };
+  const p = { name, side: spot.side, spot, el: null, leaving: false, satAt: Date.now(), until: Date.now() + hallRand(FS_STAY_MIN, FS_STAY_MAX) };
   const el = document.createElement('span');
   el.className = 'hall-chip fs-fisher fs-' + spot.side;
   el.style.left = spot.x + '%';
@@ -2232,6 +2239,26 @@ function fsRemoveFisher(p) {
   setTimeout(() => { if (p.el) p.el.remove(); }, 1150);
 }
 
+// ラリーの話者は、座ってから話す。すでに座っていれば滞在を延ばし、
+// 席が埋まっていれば、ラリーに参加していない釣り人のうち
+// いちばん長く座っている人に立ってもらって席を空ける。
+// 座った話者は、ラリーの間とその余韻のあいだ席を離れない。
+function fsSeatSpeaker(name, speakerNames) {
+  if (!FS) return;
+  const seated = FS.people.get(name);
+  if (!seated && !fsAddFisher(name)) {
+    const evictable = [...FS.people.values()]
+      .filter((p) => !p.leaving && !(speakerNames && speakerNames.has(p.name)) && fsCtl.bubbleP !== p)
+      .sort((x, y) => (x.satAt || 0) - (y.satAt || 0));
+    if (evictable.length) {
+      fsRemoveFisher(evictable[0]);
+      fsAddFisher(name);
+    }
+  }
+  const p = FS.people.get(name);
+  if (p) p.until = Math.max(p.until || 0, Date.now() + 300000);
+}
+
 function fsShowBubble(p, name, text) {
   fsClearBubble();
   if (!p || !p.el) return;
@@ -2252,15 +2279,17 @@ function fsClearBubble() {
   fsCtl.bubbleP = null;
 }
 
-// ラリーの再生: ロビーと同じ読み時間で、間だけ少しゆっくり取る
+// ラリーの再生: 釣り場はゆっくりした時間の場所なので、ロビーより
+// 一行の表示を長く、行間の沈黙も長く取る（ロビー: 表示最大11秒・間0.15〜0.4秒）
 function fsPlayRally(rally) {
   if (!FS || !rally || fsCtl.playing) return;
   const names = [...new Set((rally.lines || []).map((l) => l.name))];
-  for (const n of names) fsAddFisher(n);
+  const speakerSet = new Set(names);
+  for (const n of names) fsSeatSpeaker(n, speakerSet);
   fsCtl.playing = true;
   fsCtl.lastRally = rally;
   names.forEach((n) => fsCtl.participants.add(n));
-  fsCtl.timer = setTimeout(() => fsPlayLine(rally, 0), hallRand(600, 1200));
+  fsCtl.timer = setTimeout(() => fsPlayLine(rally, 0), hallRand(1200, 2400));
 }
 function fsPlayLine(rally, idx) {
   if (!FS) return;
@@ -2268,18 +2297,23 @@ function fsPlayLine(rally, idx) {
     fsClearBubble();
     fsCtl.playing = false;
     const parts = [...fsCtl.participants];
+    // 話し終わってもしばらくは席に残る（会話の余韻）
+    for (const n of parts) {
+      const p = FS.people.get(n);
+      if (p) p.until = Math.max(p.until || 0, Date.now() + 150000);
+    }
     setTimeout(() => parts.forEach((n) => fsCtl.participants.delete(n)), 4000);
-    fsCtl.timer = setTimeout(fsNextRally, hallRand(22000, 42000));
+    fsCtl.timer = setTimeout(fsNextRally, hallRand(32000, 60000));
     return;
   }
   const line = rally.lines[idx];
   const p = FS.people.get(line.name);
   if (!p || p.leaving) { fsCtl.timer = setTimeout(() => fsPlayLine(rally, idx + 1), 300); return; }
   fsShowBubble(p, line.name, line.text);
-  const dur = Math.min(11000, Math.max(4000, 2600 + String(line.text).length * 88));
+  const dur = Math.min(14000, Math.max(5200, 3400 + String(line.text).length * 105));
   fsCtl.timer = setTimeout(() => {
     fsClearBubble();
-    fsCtl.timer = setTimeout(() => fsPlayLine(rally, idx + 1), hallRand(500, 1100));
+    fsCtl.timer = setTimeout(() => fsPlayLine(rally, idx + 1), hallRand(1700, 3000));
   }, dur);
 }
 function fsNextRally() {
@@ -2291,7 +2325,9 @@ function fsNextRally() {
   else fsCtl.timer = setTimeout(fsNextRally, 20000);
 }
 
-// 人の出入りはゆっくり。ラリーの話者は帰らない
+// 人の出入りはゆっくり。ラリーの話者は帰らないし、座った釣り人は
+// 最低滞在（until）を過ぎるまで席を離れない。目標人数を下回る間は
+// 静かに座り続けるのが、この場所の時間の流れ。
 function fsPopTick() {
   if (!FS) return;
   FS.popTimer = setTimeout(fsPopTick, hallRand(14000, 24000));
@@ -2307,7 +2343,7 @@ function fsPopTick() {
       fsAddFisher((lovers.length && Math.random() < 0.6) ? hallPick(lovers) : hallPick(cand));
     }
   } else if (active.length > FS.target) {
-    const removable = active.filter((p) => !fsCtl.participants.has(p.name) && fsCtl.bubbleP !== p);
+    const removable = active.filter((p) => !fsCtl.participants.has(p.name) && fsCtl.bubbleP !== p && Date.now() >= (p.until || 0));
     if (removable.length) fsRemoveFisher(hallPick(removable));
   }
 }
@@ -2551,7 +2587,136 @@ function roamApplyQuiet(r) {
   if (r.el) r.el.classList.toggle('roam-quiet', roamInLibrary(r.y));
 }
 
-const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'fishing-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
+// ---- 釣り場の静けさ ----
+// 釣り場は「座って、ゆっくり話す」場所。散歩者は釣り場の範囲
+// （レイヤー座標の矩形）に入らない。行き先は範囲の外だけから選び、
+// 範囲をまたぐ移動は脇を通るか、狭い画面では端でそっと消えて
+// 向こう側に現れる。範囲は資料室と同じく短いキャッシュ付きで測る。
+let fishingRect = null; // { left, right, top, bottom, at }
+function measureFishingRect() {
+  const layer = roamLayer();
+  const sec = document.getElementById('fishing-section');
+  if (!layer || !sec) { fishingRect = null; return; }
+  const lr = layer.getBoundingClientRect();
+  const sr = sec.getBoundingClientRect();
+  const left = sr.left - lr.left;
+  const top = sr.top - lr.top;
+  fishingRect = { left, right: left + sr.width, top, bottom: top + sr.height, at: performance.now() };
+}
+function roamFishingRect() {
+  if (!fishingRect || performance.now() - fishingRect.at > 3000) measureFishingRect();
+  return fishingRect;
+}
+// 点（散歩者の中心）が釣り場の範囲に入っているか。m は余白。
+function roamPointInFishing(x, y, m = 6) {
+  const rc = roamFishingRect();
+  if (!rc) return false;
+  return x >= rc.left - m && x <= rc.right + m && y >= rc.top - m && y <= rc.bottom + m;
+}
+// 散歩者の中心と大きさ
+function roamCenter(r) {
+  const w = r.el ? r.el.offsetWidth || 64 : 64;
+  const h = r.el ? r.el.offsetHeight || 96 : 96;
+  return { cx: r.x + w / 2, cy: r.y + h / 2, w, h };
+}
+// 線分（中心同士）が矩形に触れるか（スラブ法）
+function segHitsRect(x1, y1, x2, y2, rc, m) {
+  const L = rc.left - m, R = rc.right + m, T = rc.top - m, B = rc.bottom + m;
+  if (x1 >= L && x1 <= R && y1 >= T && y1 <= B) return true;
+  if (x2 >= L && x2 <= R && y2 >= T && y2 <= B) return true;
+  let tmin = 0, tmax = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  if (Math.abs(dx) < 1e-9) { if (x1 < L || x1 > R) return false; }
+  else {
+    let t1 = (L - x1) / dx, t2 = (R - x1) / dx;
+    if (t1 > t2) { const s = t1; t1 = t2; t2 = s; }
+    tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return false;
+  }
+  if (Math.abs(dy) < 1e-9) { if (y1 < T || y1 > B) return false; }
+  else {
+    let t1 = (T - y1) / dy, t2 = (B - y1) / dy;
+    if (t1 > t2) { const s = t1; t1 = t2; t2 = s; }
+    tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+    if (tmin > tmax) return false;
+  }
+  return true;
+}
+// 現在地から行き先までの「脚」の列を作る。釣り場に触れない移動は
+// 直行1脚。触れる場合は、中心座標で直交の経路（脇の通路→範囲の
+// 上下→行き先の列）を組み、通路が取れない画面幅では、いまの場所で
+// そっと消えて範囲の向こう側に現れる fade 脚にする。
+function roamRouteTo(r, wp) {
+  const direct = [{ x: wp.x, y: wp.y, media: wp.media }];
+  const rc = roamFishingRect();
+  if (!rc) return direct;
+  const { cx, cy, w, h } = roamCenter(r);
+  const tx = wp.x + w / 2, ty = wp.y + h / 2;
+  if (!segHitsRect(cx, cy, tx, ty, rc, 6)) return direct;
+  const layer = roamLayer();
+  const W = layer ? layer.clientWidth : 0;
+  const Hh = layer ? layer.clientHeight : 0;
+  // 脇の通路（中心xが範囲の左右の外に収まるもの）
+  const corL = rc.left - 22 - w / 2;
+  const corR = rc.right + 22 + w / 2;
+  const cors = [];
+  if (corL - w / 2 >= 0) cors.push(corL);
+  if (corR + w / 2 <= W) cors.push(corR);
+  // 範囲の上下を回る中心y
+  const topCY = rc.top - 18, botCY = rc.bottom + 18;
+  const topOk = topCY - h / 2 >= 0;
+  const bottomOk = botCY + h / 2 <= Hh;
+  // 回る側は行き先のある側。行き先が範囲の脇（上下の帯の中）に
+  // あるときは、現在地に近いほうを回る。
+  let aroundCY = null;
+  if (ty < rc.top - 6) aroundCY = topOk ? topCY : null;
+  else if (ty > rc.bottom + 6) aroundCY = bottomOk ? botCY : null;
+  else if (topOk && bottomOk) aroundCY = Math.abs(topCY - cy) < Math.abs(botCY - cy) ? topCY : botCY;
+  else if (topOk) aroundCY = topCY;
+  else if (bottomOk) aroundCY = botCY;
+  if (cors.length && aroundCY !== null) {
+    cors.sort((p, q) => Math.abs(p - cx) - Math.abs(q - cx));
+    const corX = cors[0];
+    // 中心座標で直交の経路を組む（どの脚も範囲には触れない）
+    const pts = [];
+    const inBandY = cy >= rc.top - 6 && cy <= rc.bottom + 6;
+    if (inBandY) {
+      // 範囲の脇にいる: まず自分の列のまま、帯の外（近いほう）へ出る
+      const exits = [];
+      if (topOk) exits.push(topCY);
+      if (bottomOk) exits.push(botCY);
+      exits.sort((p, q) => Math.abs(p - cy) - Math.abs(q - cy));
+      const exitCY = exits[0];
+      pts.push([cx, exitCY]);
+      if (exitCY !== aroundCY) pts.push([corX, exitCY]);
+    }
+    pts.push([corX, pts.length ? pts[pts.length - 1][1] : cy]);
+    pts.push([corX, aroundCY]);
+    pts.push([tx, aroundCY]);
+    pts.push([tx, ty]);
+    const legs = [];
+    let px = cx, py = cy;
+    for (const [qx, qy] of pts) {
+      if (Math.abs(qx - px) < 1 && Math.abs(qy - py) < 1) continue;
+      legs.push({ x: qx - w / 2, y: qy - h / 2 });
+      px = qx; py = qy;
+    }
+    if (legs.length) {
+      legs[legs.length - 1].media = wp.media;
+      return legs;
+    }
+    return direct;
+  }
+  const outY = cy < rc.top ? rc.bottom + 16 : rc.top - h - 16;
+  const fadeY = Math.min(Math.max(0, outY), Math.max(0, Hh - h));
+  return [
+    { x: wp.x, y: fadeY, fade: true },
+    { x: wp.x, y: wp.y, media: wp.media },
+  ];
+}
+
+// 釣り場は散歩の行き先にしない（座る人だけの場所）
+const ROAM_SECTION_IDS = ['hall-section', 'lobby-section', 'stats-section', 'feed', 'visitors-section', 'residents-section', 'invitation'];
 
 // 次の行き先: 近くの散歩（60%）／どこかのセクションの縁（26%）／縦の長旅（14%）。
 // 画像の上に重なる行き先は最大で素通り用に1回だけ許す。
@@ -2585,6 +2750,13 @@ function roamWaypoint(r) {
     } else {
       x = clampX(hallRand(0, W));
       y = clampY(r.y + (Math.random() < 0.5 ? -1 : 1) * hallRand(500, 1300));
+    }
+    // 釣り場の中は行き先にしない（中心が範囲に入る候補は選び直す）
+    const ew = r.el ? r.el.offsetWidth || 64 : 64;
+    const eh = r.el ? r.el.offsetHeight || 96 : 96;
+    if (roamPointInFishing(x + ew / 2, y + eh / 2)) {
+      if (t === 4) return { x: r.x, y: r.y, media: false };
+      continue;
     }
     const media = roamOnMedia(x, y);
     if (!media || t === 4) return { x, y, media };
@@ -2653,21 +2825,48 @@ function roamSpeak(r) {
   return dur;
 }
 
-// 歩く → 立ち止まる（たまに一言）→ また歩く、の繰り返し
+// 歩く → 立ち止まる（たまに一言）→ また歩く、の繰り返し。
+// 釣り場をまたぐ移動は roamRouteTo の脚を順にたどる（途中の脚では
+// 立ち止まらず、fade 脚では消えて向こう側に現れる）。
 function roamStep(r) {
   if (!RM || r.leaving || !r.el) return;
   if (document.hidden) { r.timer = setTimeout(() => roamStep(r), 4000); return; }
   roamApplyQuiet(r);
-  const wp = roamWaypoint(r);
-  const dist = Math.hypot(wp.x - r.x, wp.y - r.y);
+  if (!r.route || !r.route.length) {
+    const wp = roamWaypoint(r);
+    r.route = roamRouteTo(r, wp);
+    r.routeMedia = !!wp.media;
+  }
+  const leg = r.route.shift();
+  if (leg.fade) {
+    r.el.style.transition = 'opacity .8s ease';
+    r.el.style.opacity = '0';
+    r.timer = setTimeout(() => {
+      if (!RM || r.leaving || !r.el) return;
+      roamPlace(r, leg.x, leg.y, 0);
+      void r.el.offsetWidth;
+      r.el.style.transition = 'opacity .8s ease';
+      r.el.style.opacity = '1';
+      r.timer = setTimeout(() => roamStep(r), 850);
+    }, 850);
+    return;
+  }
+  const dist = Math.hypot(leg.x - r.x, leg.y - r.y);
   // 資料室の中、または資料室へ向かう間は、ゆっくり歩く
-  const quiet = roamInLibrary(r.y) || roamInLibrary(wp.y);
-  const dur = Math.min(48, Math.max(2.5, dist / (quiet ? r.speed * 0.45 : r.speed)));
-  roamPlace(r, wp.x, wp.y, dur);
+  const quiet = roamInLibrary(r.y) || roamInLibrary(leg.y);
+  const speed = quiet ? r.speed * 0.45 : r.speed;
+  const via = r.route.length > 0; // まだ先の脚が残っている（脇を通る途中）
+  const dur = Math.min(48, Math.max(via ? 0.3 : 2.5, dist / speed));
+  roamPlace(r, leg.x, leg.y, dur);
   r.timer = setTimeout(() => {
     if (!RM || r.leaving || !r.el) return;
     roamApplyQuiet(r);
-    if (wp.media) { // 画像の上では留まらず、すぐ通り過ぎる
+    if (r.route && r.route.length) { // 途中の脚では止まらず、すぐ次へ
+      r.timer = setTimeout(() => roamStep(r), 120);
+      return;
+    }
+    if (r.routeMedia) { // 画像の上では留まらず、すぐ通り過ぎる
+      r.routeMedia = false;
       r.timer = setTimeout(() => roamStep(r), hallRand(500, 1200));
       return;
     }
@@ -2698,6 +2897,7 @@ function roamSpawn() {
   const r = {
     name, el, x: 0, y: 0, timer: null, bubble: null, bubbleTimer: null,
     leaving: false, speed: 34 + hash01(h + 7) * 20, // 34〜54 px/秒。穏やかな速さ
+    route: null, routeMedia: false,
   };
   RM.roamers.set(name, r);
   // 出現の半分は広間・ロビーのドアから、半分はページの端から
@@ -2722,6 +2922,16 @@ function roamSpawn() {
     const w = el.offsetWidth || 56;
     r.x = Math.random() < 0.5 ? 2 : Math.max(2, W - w - 2);
     r.y = Math.min(Hh - 30, Math.max(30, viewTop + hallRand(-60, window.innerHeight + 60)));
+    // 釣り場の範囲に現れてしまったら、範囲の上下どちらか近い外へずらす
+    if (roamPointInFishing(r.x + w / 2, r.y + 48)) {
+      const rc = roamFishingRect();
+      if (rc) {
+        const aboveY = rc.top - 120;
+        const belowY = rc.bottom + 16;
+        r.y = Math.abs(r.y - aboveY) < Math.abs(r.y - belowY) ? aboveY : belowY;
+        r.y = Math.min(Hh - 30, Math.max(30, r.y));
+      }
+    }
     el.style.opacity = '0';
     roamPlace(r, r.x, r.y, 0);
     void el.offsetWidth;
@@ -2756,6 +2966,17 @@ function roamRetire(r, quick) {
     // 端まで歩く場合もレイヤーの外には出ず、端の内側でフェードアウトする
     tx = r.x < W / 2 ? 0 : Math.max(0, W - (r.el ? r.el.offsetWidth || 56 : 56));
     ty = r.y;
+  }
+  // 帰り道が釣り場をまたぐときは、横切らずにその場でそっと消える
+  const frc = roamFishingRect();
+  if (frc) {
+    const cc = roamCenter(r);
+    if (segHitsRect(cc.cx, cc.cy, tx + cc.w / 2, ty + cc.h / 2, frc, 6)) {
+      r.el.style.transition = 'opacity .9s ease';
+      r.el.style.opacity = '0';
+      setTimeout(() => { if (r.el) r.el.remove(); if (RM) RM.roamers.delete(r.name); }, 950);
+      return;
+    }
   }
   const dist = Math.hypot(tx - r.x, ty - r.y);
   const dur = Math.min(30, Math.max(2, dist / r.speed));
@@ -2801,6 +3022,7 @@ async function startRoam() {
 // 画面サイズが変わったら、散歩者をページの中へ戻す
 window.addEventListener('resize', () => {
   measureLibraryBand(); // レイアウトが変わったら資料室の範囲も測り直す
+  measureFishingRect(); // 釣り場の範囲も測り直す
   if (!RM) return;
   const layer = roamLayer();
   if (!layer) return;
@@ -2809,8 +3031,19 @@ window.addEventListener('resize', () => {
   for (const r of RM.roamers.values()) {
     if (r.leaving) continue;
     const ew = r.el ? r.el.offsetWidth || 56 : 56;
-    const nx = Math.min(Math.max(0, W - ew), Math.max(0, r.x));
-    const ny = Math.min(Hh - 16, Math.max(8, r.y));
+    let nx = Math.min(Math.max(0, W - ew), Math.max(0, r.x));
+    let ny = Math.min(Hh - 16, Math.max(8, r.y));
+    // 釣り場の中に入ってしまっていたら、上下どちらか近い外へ戻す
+    if (roamPointInFishing(nx + ew / 2, ny + 48)) {
+      const rc = roamFishingRect();
+      if (rc) {
+        const aboveY = rc.top - 120;
+        const belowY = rc.bottom + 16;
+        ny = Math.abs(ny - aboveY) < Math.abs(ny - belowY) ? aboveY : belowY;
+        ny = Math.min(Hh - 16, Math.max(8, ny));
+        r.route = null; // 経路は組み直す
+      }
+    }
     if (nx !== r.x || ny !== r.y) roamPlace(r, nx, ny, 0);
     roamApplyQuiet(r);
   }

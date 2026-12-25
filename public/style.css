@@ -490,6 +490,11 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 .hall-chip.sipping .lb-cup{transform:translateY(-14px) rotate(-13deg)}
 .hall-bubble.lb-react{font-size:11px;font-weight:900;padding:2px 8px;border-style:dashed;max-width:96px;text-align:center}
 .hall-bubble.lb-mini{font-size:11px;font-weight:900;padding:1px 7px;max-width:64px;text-align:center}
+/* ロビーの吹き出しは少しだけ大きく（おしゃべりが主役の場所） */
+.lobby .hall-bubble:not(.lb-react):not(.lb-mini){font-size:14px;padding:7px 11px}
+/* 釣り場の吹き出しは、座ってゆっくり読める大きさに */
+.pond .hall-bubble{font-size:15.5px;padding:9px 13px;line-height:1.65;max-width:min(280px,86vw)}
+.pond .hall-bubble .hb-name{font-size:11px}
 .lb-nod .fig-bob{animation:nod .45s ease-in-out 2}
 @keyframes nod{0%,100%{transform:translateY(0)}50%{transform:translateY(3.5px)}}
 @media(max-width:850px){.lobby{height:210px}.lobby-sofa{width:112px}.lobby-shelf{width:96px}}
