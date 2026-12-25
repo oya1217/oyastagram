@@ -2941,15 +2941,15 @@ startRoam();
   let shown = -1;
   const current = () => (shown >= 0 ? shown : 0);
   // 枠を写真の形にぴったり合わせる：写真＋台紙（padding 10px＋枠線3px）ぶんだけの箱にする。
-  // 幅は最大560px、高さは画面の70%まで。切り替え時はCSSのtransitionで枠の大きさも一緒に動く。
+  // 幅は最大400px、高さは画面の55%まで。切り替え時はCSSのtransitionで枠の大きさも一緒に動く。
   function fitFrame(idx) {
     if (!frame) return;
     const im = loaded[idx];
     if (!im) return;
     if (!im.naturalWidth) { im.onload = () => { if (idx === current()) fitFrame(idx); }; return; }
     const mount = 26; // padding 10px×2 + border 3px×2
-    const availW = Math.min(frame.parentElement.clientWidth, 560) - mount;
-    const availH = Math.round(window.innerHeight * 0.7) - mount;
+    const availW = Math.min(frame.parentElement.clientWidth, 400) - mount;
+    const availH = Math.round(window.innerHeight * 0.55) - mount;
     const scale = Math.min(availW / im.naturalWidth, availH / im.naturalHeight, 1);
     frame.style.width = Math.round(im.naturalWidth * scale) + mount + 'px';
     frame.style.height = Math.round(im.naturalHeight * scale) + mount + 'px';
