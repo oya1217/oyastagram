@@ -398,7 +398,10 @@ function serveStatic(req, res, urlPath) {
   const etag = `"${st.size}-${Math.floor(st.mtimeMs)}"`;
   const isImage = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'].includes(ext);
   const cacheControl = isImage ? 'public, max-age=604800' : 'no-cache';
-  if (req.headers['if-none-match'] === etag) {
+  // Render のプロキシが圧縮時に ETag を弱い形式（W/"..."）へ書き換えるため、
+  // クライアントから返ってくる If-None-Match は W/ を外してから比べる。
+  const inm = String(req.headers['if-none-match'] || '').replace(/^W\//, '');
+  if (inm === etag) {
     res.writeHead(304, { 'ETag': etag, 'Cache-Control': cacheControl });
     return res.end();
   }
