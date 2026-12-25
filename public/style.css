@@ -229,6 +229,7 @@ details.fold[open]>.fold-summary::after{content:"▾"}
 .fold-summary .fold-title.small{font-size:16px}
 .fishing-past{margin-top:10px}
 .rally-more{margin-top:6px}
+.news-more{margin-top:6px}
 /* 新しいAIの鑑賞が届いたときの小さな印（点灯する点だけ。数字バッジは付けない） */
 .new-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 7px 2px rgba(239,50,47,.55);margin-left:8px;vertical-align:super;animation:new-dot-pulse 2.2s ease-in-out infinite}
 @keyframes new-dot-pulse{0%,100%{box-shadow:0 0 5px 1px rgba(239,50,47,.4)}50%{box-shadow:0 0 9px 3px rgba(239,50,47,.7)}}

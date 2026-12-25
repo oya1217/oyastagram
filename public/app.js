@@ -2787,7 +2787,14 @@ async function loadNews() {
       return;
     }
     const dateLabel = news.date ? `<p class="news-date">${esc(news.date)} のニュース</p>` : '';
-    box.innerHTML = dateLabel + news.items.map((it) => `<article class="news-entry"><p class="news-head"><span class="news-cat">${esc(it.category || '')}</span></p><h3 class="news-title"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></h3><p class="news-note">${esc(it.note || '')}</p>${it.source ? `<p class="news-source">出典：${esc(it.source)}</p>` : ''}</article>`).join('');
+    const entryHtml = (it) => `<article class="news-entry"><p class="news-head"><span class="news-cat">${esc(it.category || '')}</span></p><h3 class="news-title"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></h3><p class="news-note">${esc(it.note || '')}</p>${it.source ? `<p class="news-source">出典：${esc(it.source)}</p>` : ''}</article>`;
+    // 最初の1件だけを見せ、残りは折りたたみにしまう（釣り場ラリーと同じ形）
+    let html = dateLabel + entryHtml(news.items[0]);
+    if (news.items.length >= 2) {
+      const rest = news.items.slice(1).map(entryHtml).join('');
+      html += `<details class="fold news-more"><summary class="fold-summary"><span class="fold-title small">続きを読む（あと${news.items.length - 1}件）</span></summary>${rest}</details>`;
+    }
+    box.innerHTML = html;
   } catch {
     box.innerHTML = '<p class="muted">ニュースを取得できませんでした。</p>';
   }
