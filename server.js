@@ -110,6 +110,18 @@ function rateOk(ip) {
 
 async function feedData() {
   const works = await store.listWorks();
+  // 「最近また見られています」印の判定用: 実際に「再発見」の出来事が
+  // 直近3日に起きた作品のタイトル集合（lib/events.js の出来事ログが根拠）。
+  // 通常の来館反応（view/like/感想）だけでは印は付けない。
+  const rediscoveredTitles = new Set();
+  try {
+    const now = Date.now();
+    for (const e of await listEvents(store)) {
+      if (e.type !== 'rediscovery' || !e.work_title) continue;
+      const at = createdMs(e.created_at);
+      if (at && now - at < 3 * 24 * 60 * 60 * 1000) rediscoveredTitles.add(e.work_title);
+    }
+  } catch { /* 取れなければ印が出ないだけ */ }
   const out = [];
   for (const w of works) {
     const appreciations = await store.listAppreciations(w.id);
@@ -125,6 +137,7 @@ async function feedData() {
       media_mime: w.media_mime,
       created_at: w.created_at,
       appreciations,
+      recently_rediscovered: rediscoveredTitles.has(w.title),
       audience: {
         counts,
         comments: reactions.filter((r) => r.kind === 'comment'),

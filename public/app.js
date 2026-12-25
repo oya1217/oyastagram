@@ -346,13 +346,10 @@ function tileHtml(w) {
   const thumb = w.media_mime.startsWith('video/')
     ? `<video src="${esc(w.media_url)}" preload="metadata" muted playsinline></video>`
     : `<img src="${esc(w.media_url)}" alt="" loading="lazy">`;
-  // 昔の作品が最近また見られていたら（再発見など）、タイルに小さな印を出す。
-  // 判定はフィードに含まれる最近の反応（3日以内）だけで行う。
-  const recent = (w.audience && w.audience.recent) || [];
-  const again = recent.some((r) => {
-    const t = parseTs(r.created_at);
-    return t && Date.now() - t < 3 * 24 * 60 * 60 * 1000;
-  });
+  // 昔の作品が「再発見」で最近また見られていたら、タイルに小さな印を出す。
+  // 判定はサーバー側（/api/feed の recently_rediscovered）: 実際に再発見の
+  // 出来事が3日以内に起きた作品だけ。通常の来館反応では印は付けない。
+  const again = !!w.recently_rediscovered;
   return `
   <button type="button" class="archive-tile" data-work-id="${w.id}" aria-label="「${esc(w.title)}」を大きく見る">
     <span class="tile-media">${thumb}</span>
@@ -2669,13 +2666,20 @@ async function loadImprovements() {
       box.innerHTML = '<p class="muted">まだメモはありません。</p>';
       return;
     }
-    box.innerHTML = list.map((m) => `<p class="improvement-entry"><span class="improvement-date">${esc(m.date || '')}</span>${esc(m.text || '')}</p>`).join('');
+    box.innerHTML = list.map((m) => {
+      // status が無い古い項目は「採用」として扱う（後方互換）。
+      const st = m.status || '採用';
+      const cls = st === 'やめた' ? 'st-drop' : st === '保留' ? 'st-hold' : 'st-done';
+      return `<p class="improvement-entry"><span class="improvement-date">${esc(m.date || '')}</span><span class="improvement-status ${cls}">${esc(st)}</span>${esc(m.text || '')}</p>`;
+    }).join('');
   } catch {
     box.innerHTML = '<p class="muted">メモを取得できませんでした。</p>';
   }
 }
 
-// 資料室の棚（/api/papers）。新しい順に、タイトル＋著者・年・出典＋1行メモ。
+// 資料室の棚（/api/papers）。論文は3日ごとに増えていくので、
+// いちばん新しい1本だけを全文表示し、古いものは折りたたみにしまう。
+// 並びは新しい順（added の降順、同日はファイルの後ろ＝新しく追加されたもの）。
 async function loadPapers() {
   const box = $('#papers');
   if (!box) return;
@@ -2686,7 +2690,16 @@ async function loadPapers() {
       box.innerHTML = '<p class="muted">まだ論文がありません。</p>';
       return;
     }
-    box.innerHTML = papers.map((p) => `<article class="paper-entry"><h3 class="paper-title"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3><p class="paper-meta">${esc(p.author)}（${esc(String(p.year))}）／${esc(p.source)}</p><p class="paper-memo">${esc(p.memo || '')}</p>${p.world_change ? `<p class="paper-change">→ 世界の変化：${esc(p.world_change)}</p>` : ''}</article>`).join('');
+    const sorted = papers.map((p, i) => ({ p, i }))
+      .sort((a, b) => String(b.p.added || '').localeCompare(String(a.p.added || '')) || b.i - a.i)
+      .map((x) => x.p);
+    const entry = (p) => `<article class="paper-entry"><h3 class="paper-title"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a></h3><p class="paper-meta">${esc(p.author)}（${esc(String(p.year))}）／${esc(p.source)}</p><p class="paper-memo">${esc(p.memo || '')}</p>${p.world_change ? `<p class="paper-change">→ 世界の変化：${esc(p.world_change)}</p>` : ''}</article>`;
+    const [newest, ...older] = sorted;
+    let html = entry(newest);
+    if (older.length) {
+      html += `<details class="papers-old-fold"><summary class="papers-old-summary">これまでの論文（${older.length}本）</summary>${older.map(entry).join('')}</details>`;
+    }
+    box.innerHTML = html;
   } catch {
     box.innerHTML = '<p class="muted">論文を取得できませんでした。</p>';
   }
