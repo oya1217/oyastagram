@@ -458,6 +458,7 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 .pond-ripple{position:absolute;width:36px;height:13px;border:2px solid rgba(255,255,255,.9);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:1;animation:ripple 2.7s ease-out forwards}
 @keyframes ripple{0%{opacity:.95;transform:translate(-50%,-50%) scale(.35)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
 .pond-fish{position:absolute;width:27px;z-index:1;opacity:0;pointer-events:none;line-height:0}
+.pond-fish-rare{width:48px}
 .pond-fish svg{display:block;width:100%;height:auto}
 .pond-fish.jump{animation:fishjump 1.15s ease-in-out}
 @keyframes fishjump{0%{opacity:0;transform:translateY(7px) rotate(-24deg)}22%{opacity:1}50%{transform:translateY(-17px) rotate(9deg)}100%{opacity:0;transform:translateY(9px) rotate(38deg)}}
@@ -476,6 +477,9 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 #lobby-section{grid-column:1/-1;background:#ffdfae}
 .lobby{position:relative;height:240px;margin-top:6px;background:linear-gradient(to bottom,#ffe3b3 0 60%,#dfa05e 60% 100%);border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden}
 .lobby-loading{position:absolute;left:14px;top:12px;z-index:5}
+.lobby-lost{position:absolute;left:3.5%;bottom:4%;width:42px;z-index:1;text-align:center;line-height:0;pointer-events:none}
+.lobby-lost svg{display:block;width:100%;height:auto}
+.lobby-lost-label{display:inline-block;margin-top:1px;font-size:10px;font-weight:700;line-height:1.5;color:var(--ink);background:rgba(255,254,250,.88);border:1.6px solid var(--ink);border-radius:6px;padding:0 4px}
 .lobby-rug{position:absolute;left:20%;bottom:3%;width:52%;height:30%;background:rgba(163,74,54,.32);border:2.5px dashed rgba(38,34,28,.45);border-radius:50%;z-index:0}
 .lobby-lamp{position:absolute;top:0;width:30px;z-index:0}
 .lobby-shelf{position:absolute;left:3%;top:8%;width:118px;z-index:0}

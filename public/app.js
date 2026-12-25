@@ -1254,6 +1254,20 @@ function lobbyDecor() {
   return lamps + shelf + rug + table(27, 13) + table(50, 6) + sofa + door;
 }
 
+// ロビーの忘れ物（架空の出来事）: サーバー側で実際に「ある」ときだけ、
+// 隅に小物が1つ置かれる。持ち主が現れたら消える（lib/moments.js）。
+const LOST_ITEM_SVGS = {
+  '傘': '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M5 21 Q20 5 35 21 Q30 17.5 25 21 Q20 17.5 15 21 Q10 17.5 5 21 Z" fill="#ef4232" stroke="#26221c" stroke-width="2.2" stroke-linejoin="round"/><path d="M20 12 V31 a4 4 0 0 1 -8 0" fill="none" stroke="#26221c" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  '手袋': '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M14 34 V16 a6 6 0 0 1 12 0 v-2 a4.5 4.5 0 0 1 9 1.6 c.8 3 -1 5.4 -2.6 7.4 C29.6 26.6 28 30 28 34 Z" fill="#35ad70" stroke="#26221c" stroke-width="2.2" stroke-linejoin="round"/><path d="M14 30 h14" stroke="#26221c" stroke-width="2"/></svg>',
+  '本': '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 6 h18 v28 h-18 z" fill="#2349bd" stroke="#26221c" stroke-width="2.2" stroke-linejoin="round"/><path d="M15 6 v28" stroke="#fffefa" stroke-width="2.4"/><path d="M19 13 h7 M19 19 h7" stroke="#fffefa" stroke-width="2" stroke-linecap="round"/></svg>',
+  '帽子': '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M11 24 a9 8 0 0 1 18 0 z" fill="#ffe32b" stroke="#26221c" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="20" cy="25" rx="16" ry="3.6" fill="#f29abf" stroke="#26221c" stroke-width="2.2"/></svg>',
+};
+function lostItemHtml(item) {
+  const svg = LOST_ITEM_SVGS[item];
+  if (!svg) return '';
+  return `<span class="lobby-lost" title="忘れ物（架空の住人の出来事）">${svg}<span class="lobby-lost-label">忘れ物</span></span>`;
+}
+
 function lobbyCupSvg() {
   return `<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 5 h9 l-1.2 8 H4.2 Z" fill="#fffefa" stroke="#26221c" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 7 q3.6.7 1.9 3.6" fill="none" stroke="#26221c" stroke-width="1.6"/><path d="M3.8 5.4 h7.4" stroke="#ff9423" stroke-width="2.2"/></svg>`;
 }
@@ -1997,12 +2011,14 @@ async function loadLobby() {
   const box = $('#lobby');
   if (!box) return;
   try {
-    const [rj, tj, fj, frj] = await Promise.all([
+    const [rj, tj, fj, frj, mj] = await Promise.all([
       fetchJsonShared('/api/residents'),
       fetch('/api/hall-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
       fetchJsonShared('/api/feed').catch(() => ({ works: [] })),
       // 開いたその場で生成された新しい会話（サーバー側で保存もされる）
       fetch('/api/hall-talk/fresh').then((r) => r.json()).catch(() => ({ conversations: [] })),
+      // ロビーの忘れ物など、小さな出来事の現在状態
+      fetchJsonShared('/api/moments').catch(() => ({})),
     ]);
     const pool = (rj.residents || []).map((r) => ({ name: r.name, at: parseTs(r.last_seen_at) || 0, lobby: !!(r.affinity && r.affinity.place === 'ロビー好き') }));
     // 現代アートの専門家・芹沢は、ロビーだけに現れる住人として加える
@@ -2031,6 +2047,8 @@ async function loadLobby() {
     lbCtl.bubble = null; lbCtl.bubbleP = null; lbCtl.react = null; lbCtl.reactP = null;
     LB = { people: new Map(), pool, conversations, freshQueue, freshPlayed: new Set(), playedPool: new Set(), target: 0, popTimer: null, seats: [], workTitles, worksMeta, convTimer: null };
     box.innerHTML = lobbyDecor();
+    // 忘れ物があるときは、ロビーの隅にそっと置く
+    if (mj && mj.lost_item && mj.lost_item.item) box.insertAdjacentHTML('beforeend', lostItemHtml(mj.lost_item.item));
     LB.seats = computeSeats(box);
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((es) => {
@@ -2158,6 +2176,12 @@ function pondDecor() {
     <path class="pond-reed" d="M28 198 q3 -34 -4 -52 M41 200 q6 -28 14 -40 M568 202 q-3 -34 4 -52 M554 204 q-6 -28 -14 -40"/>
   </svg>
   <span class="pond-fish" aria-hidden="true"><svg viewBox="0 0 30 16"><path d="M2 8 Q10 1 19 8 Q10 15 2 8 Z M19 8 L28 3 L27 13 Z" fill="#ff9423" stroke="#161b20" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`;
+
+// 見たことのない魚（架空の出来事）: サーバー側で「今日跳ねた」と
+// 記録された日だけ、池に大きな群青の魚の影が出る（lib/moments.js）。
+function rareFishHtml() {
+  return `<span class="pond-fish pond-fish-rare" aria-hidden="true"><svg viewBox="0 0 44 22"><path d="M2 11 Q13 2 27 9 L38 2 Q34.5 11 38 20 L27 13 Q13 20 2 11 Z" fill="#2349bd" stroke="#161b20" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="10" r="1.7" fill="#fffefa"/></svg></span>`;
+}
 }
 
 // 釣り竿: 岸の向きに合わせて池のほうへ伸ばし、糸の先に浮きを付ける
@@ -2302,12 +2326,22 @@ function fsWaterTick() {
   box.appendChild(r);
   setTimeout(() => r.remove(), 2800);
   if (Math.random() < 0.3) {
-    const fish = box.querySelector('.pond-fish');
+    const fish = box.querySelector('.pond-fish:not(.pond-fish-rare)');
     if (fish && !fish.classList.contains('jump')) {
       fish.style.left = hallRand(32, 66) + '%';
       fish.style.top = hallRand(56, 76) + '%';
       fish.classList.add('jump');
       setTimeout(() => fish.classList.remove('jump'), 1200);
+    }
+  }
+  // 見たことのない魚は、普通の魚よりずっとたまにだけ跳ねる
+  if (FS.rareFish && Math.random() < 0.16) {
+    const rare = box.querySelector('.pond-fish-rare');
+    if (rare && !rare.classList.contains('jump')) {
+      rare.style.left = hallRand(30, 60) + '%';
+      rare.style.top = hallRand(54, 74) + '%';
+      rare.classList.add('jump');
+      setTimeout(() => rare.classList.remove('jump'), 1200);
     }
   }
 }
@@ -2355,9 +2389,11 @@ async function loadFishing() {
   const box = $('#pond');
   if (!box) return;
   try {
-    const [rj, fj] = await Promise.all([
+    const [rj, fj, mj] = await Promise.all([
       fetchJsonShared('/api/residents'),
       fetch('/api/fishing-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
+      // 今日、見たことのない魚が跳ねたかどうか（小さな出来事の現在状態）
+      fetchJsonShared('/api/moments').catch(() => ({})),
     ]);
     const pool = (rj.residents || []).map((r) => r.name).filter(Boolean);
     // 釣り場好きの住人（サーバー側の affinity から）。席に座りやすい
@@ -2377,8 +2413,9 @@ async function loadFishing() {
     fsCtl.playing = false;
     fsCtl.participants.clear();
     fsCtl.bubble = null; fsCtl.bubbleP = null; fsCtl.lastRally = null;
-    FS = { people: new Map(), pool, fishLovers, rallies, target: 0, popTimer: null, waterTimer: null, inView: false, refreshTimer: null };
+    FS = { people: new Map(), pool, fishLovers, rallies, target: 0, popTimer: null, waterTimer: null, inView: false, refreshTimer: null, rareFish: !!(mj && mj.unseen_fish_today) };
     box.innerHTML = pondDecor();
+    if (FS.rareFish) box.insertAdjacentHTML('beforeend', rareFishHtml());
     if ('IntersectionObserver' in window) {
       new IntersectionObserver((es) => { if (FS) FS.inView = es[0].isIntersecting; }, { threshold: 0.04 }).observe(box);
     }
