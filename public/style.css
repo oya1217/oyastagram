@@ -98,6 +98,13 @@ h1 span:nth-child(5n){color:var(--pink)}
 .paper-meta{font-size:13px;color:var(--soft);margin:0 0 3px}
 .paper-memo{font-size:14px;margin:0}
 .paper-change{font-size:13px;color:var(--blue);margin:4px 0 0}
+.book-title{font-size:16px;line-height:1.5;font-weight:700;margin:0 0 3px}
+.book-title a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.book-title a:hover{color:var(--deep)}
+.book-meta{font-size:13px;color:var(--soft);margin:0 0 3px}
+.book-intro{font-size:14px;margin:0;line-height:1.7}
+.book-link{font-size:13px;margin:6px 0 0}
+.book-link a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
 #invitation{background:var(--yellow)}
 #visitors-section{background:var(--green)}
 #residents-section{background:var(--pink)}

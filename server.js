@@ -28,6 +28,7 @@ const { todaysWord } = require('./lib/word');
 const { todaysQuote } = require('./lib/quote');
 const { quizState, castVote } = require('./lib/quiz');
 const { newsData, improvementsData } = require('./lib/news');
+const { bookData } = require('./lib/book');
 const { getInfluenceMap, noteFor } = require('./lib/influence');
 
 const PORT = process.env.PORT || 3000;
@@ -359,6 +360,9 @@ const server = http.createServer(async (req, res) => {
     // 今日のニュース（data/news.json）。AIがオオヤヨシツグへの提案として
     // 毎朝選ぶ3件。住人の会話生成も同じデータを lib/news から取る。
     if (req.method === 'GET' && p === '/api/news') { return sendJson(res, 200, { news: newsData() }); }
+    // 作者の一冊（data/book.json）。作者のブクログ本棚から選んだ1冊。
+    // 住人の会話生成も同じデータを lib/book から取る。
+    if (req.method === 'GET' && p === '/api/book') { return sendJson(res, 200, { book: bookData() }); }
     // 機械の改善メモ（data/improvements.json）。サイトを機械の側から
     // 少しずつ良くするためのメモの一覧（実装は作者と相談して決める）。
     if (req.method === 'GET' && p === '/api/improvements') { return sendJson(res, 200, { improvements: improvementsData() }); }

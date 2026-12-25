@@ -2692,6 +2692,28 @@ async function loadPapers() {
   }
 }
 
+// 作者の一冊（/api/book）。作者のブクログ本棚から選んだ1冊を、
+// タイトル＋著者・出版社＋短い紹介＋本棚へのリンクで静かに出す。
+async function loadBook() {
+  const box = $('#book');
+  if (!box) return;
+  try {
+    const j = await (await fetch('/api/book')).json();
+    const b = j && j.book;
+    if (!b || !b.title) {
+      box.innerHTML = '<p class="muted">いまは本が置かれていません。</p>';
+      return;
+    }
+    const titleHtml = b.item_url
+      ? `<a href="${esc(b.item_url)}" target="_blank" rel="noopener">${esc(b.title)}</a>`
+      : esc(b.title);
+    const meta = [b.author, b.publisher].filter(Boolean).join('／');
+    box.innerHTML = `<article class="book-entry"><h3 class="book-title">${titleHtml}</h3>${meta ? `<p class="book-meta">${esc(meta)}</p>` : ''}<p class="book-intro">${esc(b.intro || '')}</p>${b.booklog_url ? `<p class="book-link"><a href="${esc(b.booklog_url)}" target="_blank" rel="noopener">ブクログの本棚</a></p>` : ''}</article>`;
+  } catch {
+    box.innerHTML = '<p class="muted">本を取得できませんでした。</p>';
+  }
+}
+
 // アクション・ウォーキング（/api/walking）。作者の実際の日次歩数から、
 // ポロック風のドリッピングを描く。乱数は日付シードで決定的にし、記録が
 // 同じなら毎日同じ絵になる（累積して育つ絵）。1日あたりのマーク数は
@@ -2887,6 +2909,7 @@ loadQuote();
 loadNews();
 loadImprovements();
 loadPapers();
+loadBook();
 loadWalking();
 loadStats();
 startRoam();
