@@ -2935,8 +2935,27 @@ startRoam();
   const PHOTOS = [];
   for (let i = 1; i <= 20; i++) PHOTOS.push('/life-photos/' + String(i).padStart(2, '0') + '.jpg');
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (photo && !reduced) PHOTOS.forEach(src => { const im = new Image(); im.src = src; });
+  // 全写真を先読みして自然な大きさ（縦横比）を控えておく。枠は写真ごとにその比率へ寄せる。
+  const loaded = PHOTOS.map(src => { const im = new Image(); im.src = src; return im; });
+  const frame = photo ? photo.parentElement : null;
   let shown = -1;
+  const current = () => (shown >= 0 ? shown : 0);
+  // 枠を写真の形にぴったり合わせる：写真＋台紙（padding 10px＋枠線3px）ぶんだけの箱にする。
+  // 幅は最大560px、高さは画面の70%まで。切り替え時はCSSのtransitionで枠の大きさも一緒に動く。
+  function fitFrame(idx) {
+    if (!frame) return;
+    const im = loaded[idx];
+    if (!im) return;
+    if (!im.naturalWidth) { im.onload = () => { if (idx === current()) fitFrame(idx); }; return; }
+    const mount = 26; // padding 10px×2 + border 3px×2
+    const availW = Math.min(frame.parentElement.clientWidth, 560) - mount;
+    const availH = Math.round(window.innerHeight * 0.7) - mount;
+    const scale = Math.min(availW / im.naturalWidth, availH / im.naturalHeight, 1);
+    frame.style.width = Math.round(im.naturalWidth * scale) + mount + 'px';
+    frame.style.height = Math.round(im.naturalHeight * scale) + mount + 'px';
+  }
+  if (photo && reduced) fitFrame(0); // 静止表示でも1枚目の形に枠を合わせる
+  window.addEventListener('resize', () => fitFrame(current()));
   function tick() {
     const rest = Math.max(0, Math.floor((END_MS - Date.now()) / 1000));
     el.textContent = rest.toLocaleString('en-US');
@@ -2946,6 +2965,7 @@ startRoam();
         const first = shown === -1;
         shown = idx;
         photo.src = PHOTOS[idx];
+        fitFrame(idx);
         if (!first) { photo.classList.remove('life-photo-turn'); void photo.offsetWidth; photo.classList.add('life-photo-turn'); }
       }
     }

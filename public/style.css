@@ -281,13 +281,15 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 .life-note{font-size:15px;line-height:1.65;margin:0 0 10px}
 .life-meter-number{font-size:clamp(30px,4.5vw,44px);font-weight:900;line-height:1.15;margin:0;font-variant-numeric:tabular-nums}
 .life-meter-unit{font-size:.45em;font-weight:700;margin-left:.2em}
-/* 写真は秒数の下に大きく、アルバムの台紙に貼ったように全体を見せる（顔が見切れないよう contain） */
-.life-photo-frame{margin-top:16px;aspect-ratio:4/3;border:3px solid var(--ink);border-radius:14px 4px 16px 5px;overflow:hidden;background:var(--paper);padding:12px;box-sizing:border-box}
+/* 写真は秒数の下に、アルバムに貼った写真そのままの形で見せる。枠は写真の縦横比に
+   ぴったり沿い（大きさはJSが写真ごとに決める）、台紙の余白は四周とも細く均一にする。
+   切り替えのときは枠の大きさもページめくりと一緒に滑らかに変わる */
+.life-photo-frame{margin:16px auto 0;aspect-ratio:3/4;width:min(78%,420px);border:3px solid var(--ink);border-radius:14px 4px 16px 5px;overflow:hidden;background:var(--paper);padding:10px;box-sizing:border-box;transition:width .6s ease,height .6s ease}
 .life-photo-frame img{width:100%;height:100%;object-fit:contain;display:block}
 /* アルバムのページをめくるような静かな切り替え：左の背を軸に、右側からふわりと開く */
 .life-photo-frame img.life-photo-turn{animation:life-page-turn .6s ease;transform-origin:left center}
 @keyframes life-page-turn{from{transform:perspective(1100px) rotateY(16deg);opacity:.25;filter:brightness(.93)}to{transform:perspective(1100px) rotateY(0deg);opacity:1;filter:brightness(1)}}
-@media(prefers-reduced-motion:reduce){.life-photo-frame img.life-photo-turn{animation:none}}
+@media(prefers-reduced-motion:reduce){.life-photo-frame{transition:none}.life-photo-frame img.life-photo-turn{animation:none}}
 .weather-line{font-size:13px;margin:7px 0 0;color:var(--soft)}
 /* 夜・深夜は地の色が暗いので、天気の1行は明るい文字色にして溶け込ませない */
 html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{color:#e8efff;text-shadow:0 1px 4px rgba(0,0,0,.5)}
