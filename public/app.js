@@ -2155,9 +2155,11 @@ function playLatestTalk(box) {
 // ページを歩く散歩者はこの場所には入ってこない（静けさの担保）。
 // 波紋と魚の跳ねは小さな出来事。ロビーのライブ会話には影響しない。
 const POND_PHASE_RANGE = { morning: [1, 3], day: [2, 4], evening: [2, 3], night: [1, 2], deep: [0, 1] };
+// 釣り席は池の両岸に2つずつ。右岸の席は右端からの距離（xr）で置き、
+// 大きくなった人物が池の外へはみ出さないようにする。
 const POND_SPOTS = [
-  { x: 3, y: 10, side: 'left', taken: null }, { x: 6, y: 48, side: 'left', taken: null },
-  { x: 89, y: 8, side: 'right', taken: null }, { x: 86, y: 46, side: 'right', taken: null },
+  { x: 2.5, y: 13, side: 'left', taken: null, vacantUntil: 0 }, { x: 5, y: 50, side: 'left', taken: null, vacantUntil: 0 },
+  { xr: 2.5, y: 11, side: 'right', taken: null, vacantUntil: 0 }, { xr: 5, y: 48, side: 'right', taken: null, vacantUntil: 0 },
 ];
 let FS = null; // 釣り場の状態 { people: Map, pool, rallies, target, ... }
 const fsCtl = { bubble: null, bubbleP: null, timer: null, playing: false, participants: new Set(), lastRally: null };
@@ -2166,29 +2168,37 @@ const FS_ROLE_TAGS = { '芹沢': '専門家', '桐谷': '哲学者' };
 // 数分はその席を離れない（広間の通りすがりとは時間の単位が違う）。
 const FS_STAY_MIN = 210000; // 3分半
 const FS_STAY_MAX = 480000; // 8分
+// 席の入れ替わりもゆっくり: 誰かが帰った席は、しばらく空いたままに
+// してから別の住人が座る（即座に入れ替わらない）。
+const FS_VACANT_MIN = 60000; // 1分
+const FS_VACANT_MAX = 180000; // 3分
 
 function pondPhaseRange() {
   return POND_PHASE_RANGE[document.documentElement.dataset.phase] || POND_PHASE_RANGE.day;
 }
 
+// 池の景色: 作者のスケッチに合わせて、広い池が真ん中を占める大きな
+// 場面にした（viewBox 600x380）。縦の比率は旧来（600x250）と同じに
+// 保ってあるので、水面・岸の位置関係はそのまま大きくなる。
 function pondDecor() {
-  return `<svg class="pond-scene" viewBox="0 0 600 250" preserveAspectRatio="none" aria-hidden="true">
-    <rect x="0" y="0" width="600" height="250" class="pond-grass"/>
-    <ellipse cx="300" cy="178" rx="276" ry="78" class="pond-sand"/>
-    <ellipse cx="300" cy="170" rx="230" ry="67" class="pond-water"/>
-    <ellipse cx="248" cy="152" rx="118" ry="25" class="pond-shine"/>
-    <ellipse cx="168" cy="184" rx="17" ry="6" class="pond-lily"/>
-    <ellipse cx="440" cy="198" rx="21" ry="7" class="pond-lily"/>
-    <ellipse cx="468" cy="160" rx="12" ry="4.5" class="pond-lily"/>
-    <path class="pond-reed" d="M28 198 q3 -34 -4 -52 M41 200 q6 -28 14 -40 M568 202 q-3 -34 4 -52 M554 204 q-6 -28 -14 -40"/>
+  return `<svg class="pond-scene" viewBox="0 0 600 380" preserveAspectRatio="none" aria-hidden="true">
+    <rect x="0" y="0" width="600" height="380" class="pond-grass"/>
+    <ellipse cx="300" cy="271" rx="276" ry="119" class="pond-sand"/>
+    <ellipse cx="300" cy="258" rx="230" ry="102" class="pond-water"/>
+    <ellipse cx="248" cy="231" rx="118" ry="38" class="pond-shine"/>
+    <ellipse cx="168" cy="280" rx="17" ry="9" class="pond-lily"/>
+    <ellipse cx="440" cy="301" rx="21" ry="11" class="pond-lily"/>
+    <ellipse cx="468" cy="243" rx="12" ry="7" class="pond-lily"/>
+    <path class="pond-reed" d="M28 301 q3 -52 -4 -79 M41 304 q6 -43 14 -61 M568 307 q-3 -52 4 -79 M554 310 q-6 -43 -14 -61"/>
   </svg>
+  <span class="pond-fish-swim" aria-hidden="true"><svg viewBox="0 0 30 16"><path d="M2 8 Q10 1 19 8 Q10 15 2 8 Z M19 8 L28 3 L27 13 Z" fill="#2b6ea8" stroke="#161b20" stroke-width="1.4" stroke-linejoin="round"/></svg></span>
   <span class="pond-fish" aria-hidden="true"><svg viewBox="0 0 30 16"><path d="M2 8 Q10 1 19 8 Q10 15 2 8 Z M19 8 L28 3 L27 13 Z" fill="#ff9423" stroke="#161b20" stroke-width="1.6" stroke-linejoin="round"/></svg></span>`;
+}
 
 // 見たことのない魚（架空の出来事）: サーバー側で「今日跳ねた」と
 // 記録された日だけ、池に大きな群青の魚の影が出る（lib/moments.js）。
 function rareFishHtml() {
   return `<span class="pond-fish pond-fish-rare" aria-hidden="true"><svg viewBox="0 0 44 22"><path d="M2 11 Q13 2 27 9 L38 2 Q34.5 11 38 20 L27 13 Q13 20 2 11 Z" fill="#2349bd" stroke="#161b20" stroke-width="1.6" stroke-linejoin="round"/><circle cx="9" cy="10" r="1.7" fill="#fffefa"/></svg></span>`;
-}
 }
 
 // 釣り竿: 岸の向きに合わせて池のほうへ伸ばし、糸の先に浮きを付ける
@@ -2200,23 +2210,28 @@ function fsRodSvg(name) {
 
 function fsChipHtml(p) {
   const h = hashStr(p.name + ':resident');
-  const figH = Math.round(42 + hash01(h + 27) * 10);
+  // 大きくなった池に合わせて、釣り人も約1.5倍に（旧: 42〜52px）
+  const figH = Math.round(63 + hash01(h + 27) * 15);
   const bobDelay = (-hash01(h + 53) * 3).toFixed(1);
   const tag = FS_ROLE_TAGS[p.name] || '';
   const tagHtml = tag ? `<span class="lb-expert-tag">${esc(tag)}</span>` : '';
   return `${fsRodSvg(p.name)}<span class="fig-bob" style="animation-delay:${bobDelay}s">${figureSvg(p.name, 'resident', figH)}</span><span class="hall-label"><span class="hall-name">${esc(p.name)}</span>${tagHtml}<span class="p-fic">架空</span></span>`;
 }
 
-function fsAddFisher(name) {
+// 席に座る。空いたばかりの席（vacantUntil の間）は、ラリーの話者を
+// 座らせるとき（force）以外は使わない＝入れ替わりをゆっくりにする。
+function fsAddFisher(name, force) {
   const box = $('#pond');
   if (!box || !FS || FS.people.has(name)) return null;
-  const spot = POND_SPOTS.find((s) => !s.taken);
+  const now = Date.now();
+  const spot = POND_SPOTS.find((s) => !s.taken && (force || now >= (s.vacantUntil || 0)));
   if (!spot) return null;
   spot.taken = name;
-  const p = { name, side: spot.side, spot, el: null, leaving: false, satAt: Date.now(), until: Date.now() + hallRand(FS_STAY_MIN, FS_STAY_MAX) };
+  const p = { name, side: spot.side, spot, el: null, leaving: false, satAt: now, until: now + hallRand(FS_STAY_MIN, FS_STAY_MAX) };
   const el = document.createElement('span');
   el.className = 'hall-chip fs-fisher fs-' + spot.side;
-  el.style.left = spot.x + '%';
+  if (spot.side === 'right') el.style.right = spot.xr + '%';
+  else el.style.left = spot.x + '%';
   el.style.top = spot.y + '%';
   el.style.zIndex = String(2 + Math.round(spot.y / 5));
   el.style.opacity = '0';
@@ -2232,7 +2247,11 @@ function fsRemoveFisher(p) {
   if (!p || p.leaving) return;
   p.leaving = true;
   if (fsCtl.bubbleP === p) fsClearBubble();
-  if (p.spot) p.spot.taken = null;
+  if (p.spot) {
+    p.spot.taken = null;
+    // 帰った席はしばらく空けておく（次の住人がすぐに座らない）
+    p.spot.vacantUntil = Date.now() + hallRand(FS_VACANT_MIN, FS_VACANT_MAX);
+  }
   if (FS) FS.people.delete(p.name);
   if (!p.el) return;
   p.el.style.opacity = '0';
@@ -2246,13 +2265,13 @@ function fsRemoveFisher(p) {
 function fsSeatSpeaker(name, speakerNames) {
   if (!FS) return;
   const seated = FS.people.get(name);
-  if (!seated && !fsAddFisher(name)) {
+  if (!seated && !fsAddFisher(name, true)) {
     const evictable = [...FS.people.values()]
       .filter((p) => !p.leaving && !(speakerNames && speakerNames.has(p.name)) && fsCtl.bubbleP !== p)
       .sort((x, y) => (x.satAt || 0) - (y.satAt || 0));
     if (evictable.length) {
       fsRemoveFisher(evictable[0]);
-      fsAddFisher(name);
+      fsAddFisher(name, true);
     }
   }
   const p = FS.people.get(name);
@@ -2445,7 +2464,7 @@ async function loadFishing() {
       clearInterval(FS.refreshTimer);
       clearTimeout(fsCtl.timer);
     }
-    POND_SPOTS.forEach((s) => (s.taken = null));
+    POND_SPOTS.forEach((s) => { s.taken = null; s.vacantUntil = 0; });
     fsCtl.playing = false;
     fsCtl.participants.clear();
     fsCtl.bubble = null; fsCtl.bubbleP = null; fsCtl.lastRally = null;

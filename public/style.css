@@ -428,7 +428,7 @@ html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{col
 
 /* ---- 釣り場: 池の両岸で釣りをしながら哲学会話のラリーをする場所 ---- */
 #fishing-section{grid-column:1/-1;background:#cfeeda}
-.pond{position:relative;height:250px;margin-top:6px;border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden;background:#b5dda1}
+.pond{position:relative;height:380px;margin-top:6px;border:3px solid var(--ink);border-radius:var(--wonky);overflow:hidden;background:#b5dda1}
 .pond-loading{position:absolute;left:14px;top:12px;z-index:5}
 .pond-scene{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .pond-grass{fill:#aed49c}
@@ -436,7 +436,7 @@ html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{col
 .pond-water{fill:#7fc7e8}
 .pond-shine{fill:#cdeffd;opacity:.6}
 .pond-lily{fill:#4d9e63}
-.pond-reed{fill:none;stroke:#3e7d4e;stroke-width:4;stroke-linecap:round}
+.pond-reed{fill:none;stroke:#3e7d4e;stroke-width:5;stroke-linecap:round}
 /* 昼と夜で池の色も変わる（html[data-phase] は app.js が付ける） */
 html[data-phase="morning"] .pond-water{fill:#8fd0ee}
 html[data-phase="evening"] .pond-grass{fill:#c9c48d}
@@ -451,21 +451,25 @@ html[data-phase="deep"] .pond-sand{fill:#6b5f45}
 html[data-phase="deep"] .pond-water{fill:#274b78}
 html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 .fs-fisher{will-change:left,top}
-.fs-rod{position:absolute;top:4%;width:86px;z-index:2;pointer-events:none}
+.fs-rod{position:absolute;top:4%;width:128px;z-index:2;pointer-events:none}
 .fs-left .fs-rod{left:56%}
 .fs-right .fs-rod{right:56%;transform:scaleX(-1)}
 .fs-bobber{transform-box:fill-box;transform-origin:center;animation:bobber 3.4s ease-in-out infinite}
 @keyframes bobber{0%,100%{transform:translateY(0)}50%{transform:translateY(2.2px)}}
-.pond-ripple{position:absolute;width:36px;height:13px;border:2px solid rgba(255,255,255,.9);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:1;animation:ripple 2.7s ease-out forwards}
+.pond-ripple{position:absolute;width:52px;height:19px;border:2px solid rgba(255,255,255,.9);border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:1;animation:ripple 2.7s ease-out forwards}
 @keyframes ripple{0%{opacity:.95;transform:translate(-50%,-50%) scale(.35)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.7)}}
-.pond-fish{position:absolute;width:27px;z-index:1;opacity:0;pointer-events:none;line-height:0}
-.pond-fish-rare{width:48px}
+.pond-fish{position:absolute;width:40px;z-index:1;opacity:0;pointer-events:none;line-height:0}
+.pond-fish-rare{width:72px}
 .pond-fish svg{display:block;width:100%;height:auto}
+/* 水の中をゆっくり泳ぐ魚の影（スケッチの池の中の魚） */
+.pond-fish-swim{position:absolute;left:36%;top:64%;width:44px;z-index:1;opacity:.5;pointer-events:none;line-height:0;animation:fishswim 30s ease-in-out infinite alternate}
+.pond-fish-swim svg{display:block;width:100%;height:auto}
+@keyframes fishswim{0%{transform:translate(0,0) rotate(-2deg)}50%{transform:translate(46px,-8px) rotate(1deg)}100%{transform:translate(92px,2px) rotate(-1deg)}}
 .pond-fish.jump{animation:fishjump 1.15s ease-in-out}
 @keyframes fishjump{0%{opacity:0;transform:translateY(7px) rotate(-24deg)}22%{opacity:1}50%{transform:translateY(-17px) rotate(9deg)}100%{opacity:0;transform:translateY(9px) rotate(38deg)}}
 .fishing-log{max-height:340px}
-@media(max-width:850px){.pond{height:215px}.fs-rod{width:70px}}
-@media(prefers-reduced-motion:reduce){.fs-bobber,.pond-ripple,.pond-fish.jump{animation:none}.pond-ripple{display:none}}
+@media(max-width:850px){.pond{height:320px}.fs-rod{width:104px}.pond-fish-swim{width:36px}}
+@media(prefers-reduced-motion:reduce){.fs-bobber,.pond-ripple,.pond-fish.jump,.pond-fish-swim{animation:none}.pond-ripple{display:none}}
 
 /* ---- 広間の吹き出し: 会話している人の頭上にだけ出る ---- */
 .hall-bubble{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translate(calc(-50% + var(--bshift,0px)),var(--bshifty,0px));z-index:6;width:max-content;max-width:min(230px,80vw);overflow-wrap:break-word;background:var(--white);border:2px solid var(--ink);border-radius:12px 9px 13px 10px;padding:6px 10px;font-size:13px;line-height:1.6;font-weight:700;text-align:left;box-shadow:0 2px 0 rgba(0,0,0,.12)}
