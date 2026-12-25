@@ -300,7 +300,6 @@ html[data-phase="deep"] .site-footer{background:#0d1430}
 /* 夜・深夜は地の色が暗いので、天気の1行は明るい文字色にして溶け込ませない */
 html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{color:#e8efff;text-shadow:0 1px 4px rgba(0,0,0,.5)}
 .weather-top{grid-column:1/-1;margin:0;padding:0 4px}
-.visit-line{font-size:11px;margin:0 0 6px;color:var(--soft);opacity:.75}
 /* 留守中のできごと: 再訪時だけ静かに現れるカード */
 .since-card{grid-column:1/-1;padding:14px 19px}
 .since-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}

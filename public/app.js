@@ -2795,24 +2795,17 @@ async function loadWeather() {
   } catch { /* 取れなければ静かに隠れたまま */ }
 }
 
-// 人間の来館カウンター：セッションに1回だけビーコンを送り、人数を表示する。
+// 人間の来館ビーコン：セッションに1回だけ記録を送る（表示はしない。
+// 2026-12-25 本人の希望でフッターの人数表示は廃止し、記録だけ残す）。
 // 記録されるのは時刻だけ（誰が来たかは残らない）。
 // 作者本人のブラウザ（合言葉が保存済み）は数えない（2026-12-25 本人の希望）。
 async function loadHumanVisits() {
-  const line = document.getElementById('visit-line');
-  if (!line) return;
   try {
     if (!token() && !sessionStorage.getItem('oya-human-visit')) {
       await fetch('/api/visit', { method: 'POST' });
-      try { sessionStorage.setItem('oya-human-visit', '1'); } catch { /* 保存できなくても表示は続ける */ }
+      try { sessionStorage.setItem('oya-human-visit', '1'); } catch { /* 保存できなくても記録は済んでいる */ }
     }
-    const j = await (await fetch('/api/visits')).json();
-    const t = document.getElementById('visit-today');
-    const all = document.getElementById('visit-total');
-    if (t) t.textContent = j.today;
-    if (all) all.textContent = j.total;
-    line.hidden = false;
-  } catch { /* 取れなければ静かに隠れたまま */ }
+  } catch { /* 送れなくても静かに何もしない */ }
 }
 
 // 留守中のできごと：前回の訪問（localStorage に記憶）以降に実際に起きた
