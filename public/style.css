@@ -11,6 +11,11 @@
 }
 html{scroll-behavior:smooth;scroll-padding-top:16px}
 body{margin:0;background:var(--sky);color:var(--ink);font-family:"Zen Maru Gothic","Hiragino Sans","Noto Sans JP",sans-serif;font-size:16px;line-height:1.7}
+/* 横方向のはみ出しを根元で止める安全網: 散歩者や吹き出し等が一瞬でも
+   ビューポートの外に出ると、iOS Safari ではページ全体が横に揺れたり
+   横スクロールできてしまう。clip はスクロール領域を作らないので優先し、
+   非対応環境では hidden で受ける。縦の動き・通常のスクロールには影響しない。 */
+html,body{overflow-x:hidden;overflow-x:clip}
 [hidden]{display:none!important}
 a{color:inherit}
 button,input,textarea{font:inherit}

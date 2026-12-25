@@ -110,23 +110,32 @@ function rateOk(ip) {
 }
 
 async function feedData() {
-  const works = await store.listWorks();
+  // 作品ごとの取得は Supabase への往復になるため、逐次 await だと作品数×2往復が
+  // 直列に積み上がって数秒かかる。全件を並列に取りに行く（中身は変えない）。
+  const [works, events] = await Promise.all([
+    store.listWorks(),
+    listEvents(store).catch(() => []),
+  ]);
   // 「最近また見られています」印の判定用: 実際に「再発見」の出来事が
   // 直近3日に起きた作品のタイトル集合（lib/events.js の出来事ログが根拠）。
   // 通常の来館反応（view/like/感想）だけでは印は付けない。
   const rediscoveredTitles = new Set();
-  try {
+  {
     const now = Date.now();
-    for (const e of await listEvents(store)) {
+    for (const e of events) {
       if (e.type !== 'rediscovery' || !e.work_title) continue;
       const at = createdMs(e.created_at);
       if (at && now - at < 3 * 24 * 60 * 60 * 1000) rediscoveredTitles.add(e.work_title);
     }
-  } catch { /* 取れなければ印が出ないだけ */ }
+  }
+  const perWork = await Promise.all(works.map(async (w) => ({
+    appreciations: await store.listAppreciations(w.id),
+    reactions: await store.listReactionsWithNames(w.id),
+  })));
   const out = [];
-  for (const w of works) {
-    const appreciations = await store.listAppreciations(w.id);
-    const reactions = await store.listReactionsWithNames(w.id);
+  for (let i = 0; i < works.length; i++) {
+    const w = works[i];
+    const { appreciations, reactions } = perWork[i];
     const counts = { view: 0, like: 0, comment: 0, pass: 0 };
     for (const r of reactions) counts[r.kind] = (counts[r.kind] || 0) + 1;
     out.push({
@@ -204,8 +213,10 @@ async function likesData() {
   let today = 0;
   let total = 0;
   const recent = [];
-  for (const w of works) {
-    const reactions = await store.listReactionsWithNames(w.id);
+  const perWork = await Promise.all(works.map((w) => store.listReactionsWithNames(w.id)));
+  for (let i = 0; i < works.length; i++) {
+    const w = works[i];
+    const reactions = perWork[i];
     for (const r of reactions) {
       if (r.kind !== 'like') continue;
       total++;
@@ -220,7 +231,7 @@ async function likesData() {
 
 // 館内のデータ集計（作品数・AIの鑑賞数・住人の反応、直近7日の日別グラフ用）。
 async function statsData() {
-  const works = await store.listWorks();
+  const [works, residentsRaw] = await Promise.all([store.listWorks(), store.listResidentsRaw()]);
   const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' });
   const buckets = new Map();
   for (let i = 6; i >= 0; i--) {
@@ -232,9 +243,13 @@ async function statsData() {
   let appreciations = 0;
   let todayReactions = 0;
   let todayComments = 0;
-  for (const w of works) {
-    appreciations += (await store.listAppreciations(w.id)).length;
-    const reactions = await store.listReactionsWithNames(w.id);
+  const perWork = await Promise.all(works.map(async (w) => ({
+    apprs: await store.listAppreciations(w.id),
+    reactions: await store.listReactionsWithNames(w.id),
+  })));
+  for (let i = 0; i < works.length; i++) {
+    const reactions = perWork[i].reactions;
+    appreciations += perWork[i].apprs.length;
     for (const r of reactions) {
       counts[r.kind] = (counts[r.kind] || 0) + 1;
       const key = fmt.format(new Date(r.created_at));
@@ -249,12 +264,11 @@ async function statsData() {
       }
     }
   }
-  const residents = await store.listResidentsRaw();
   return {
     works: works.length,
     appreciations,
     audience_counts: counts,
-    residents: residents.length,
+    residents: residentsRaw.length,
     daily: [...buckets.values()],
     today: { reactions: todayReactions, comments: todayComments },
   };
@@ -351,6 +365,8 @@ function serveUpload(req, res, file) {
   const type = MIME[ext] || 'application/octet-stream';
   const size = fs.statSync(fp).size;
   const range = req.headers.range;
+  // 作品メディアはファイル名が一意で内容が変わらないため、長めにキャッシュする
+  const cacheControl = 'public, max-age=604800';
   if (range) {
     const m = range.match(/bytes=(\d*)-(\d*)/);
     if (m) {
@@ -359,11 +375,12 @@ function serveUpload(req, res, file) {
       res.writeHead(206, {
         'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`,
         'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1,
+        'Cache-Control': cacheControl,
       });
       return fs.createReadStream(fp, { start, end }).pipe(res);
     }
   }
-  res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes' });
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes', 'Cache-Control': cacheControl });
   fs.createReadStream(fp).pipe(res);
 }
 
@@ -374,7 +391,22 @@ function serveStatic(req, res, urlPath) {
     return send(res, 404, 'not found');
   }
   const ext = path.extname(fp).toLowerCase();
-  res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+  const st = fs.statSync(fp);
+  // 再訪問を速くするためのキャッシュ: HTML/JS/CSS は ETag で再検証させ
+  // （変更がなければ 304 で本体を送らない）、写真・ロゴ等の画像は
+  // 内容が変わらない前提で長めにキャッシュする。
+  const etag = `"${st.size}-${Math.floor(st.mtimeMs)}"`;
+  const isImage = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'].includes(ext);
+  const cacheControl = isImage ? 'public, max-age=604800' : 'no-cache';
+  if (req.headers['if-none-match'] === etag) {
+    res.writeHead(304, { 'ETag': etag, 'Cache-Control': cacheControl });
+    return res.end();
+  }
+  res.writeHead(200, {
+    'Content-Type': MIME[ext] || 'application/octet-stream',
+    'ETag': etag,
+    'Cache-Control': cacheControl,
+  });
   fs.createReadStream(fp).pipe(res);
 }
 
@@ -571,11 +603,15 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/visits') { return sendJson(res, 200, await humanVisitCounts()); }
     if (req.method === 'GET' && p === '/api/residents') {
       pokeResidentLife();
-      const works = await store.listWorks();
+      // 3つの取得は互いに独立なので並列に取る（逐次だと往復が積み上がる）。
+      const [works, influences, residentsRaw] = await Promise.all([
+        store.listWorks(),
+        getInfluenceMap(),
+        store.listResidentsRaw(),
+      ]);
       // 現在の「影響」（ニュースや論文を読んで考えが寄っている状態）。
       // 名簿の小さなメモとしてだけ出す（ページに他の新規表示は足さない）。
-      const influences = await getInfluenceMap();
-      const residents = (await store.listResidentsRaw()).map(parseResident).map((r) => {
+      const residents = residentsRaw.map(parseResident).map((r) => {
         // 好みの小さなメモ（名簿の表示と、ロビー／釣り場の顔ぶれの偏り用）
         const a = affinityFor(r, works);
         const inf = influences.get(r.id);

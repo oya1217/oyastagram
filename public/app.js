@@ -41,6 +41,20 @@ function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// 起動直後は複数のセクションが同じ API を同時に取りに行く（例: /api/residents は
+// 名簿・広間・ロビー・釣り場・散歩がそれぞれ取得し、/api/feed も3か所が取る）。
+// 最初の数秒だけ取得を共有して往復をまとめ、広間が描けるまでの待ちを減らす。
+// 共有は短時間で失効するので、その後の再取得やポーリングは通常どおり新しい値を取る。
+const bootFetchCache = new Map();
+function fetchJsonShared(url) {
+  const hit = bootFetchCache.get(url);
+  if (hit) return hit;
+  const p = fetch(url).then((r) => { if (!r.ok) throw new Error('fetch failed: ' + url); return r.json(); });
+  bootFetchCache.set(url, p);
+  setTimeout(() => { if (bootFetchCache.get(url) === p) bootFetchCache.delete(url); }, 8000);
+  return p;
+}
+
 async function loadSkill() {
   try {
     const t = await (await fetch('/skill.md')).text();
@@ -401,9 +415,7 @@ function renderFeed() {
 async function loadFeed() {
   let j;
   try {
-    const res = await fetch('/api/feed');
-    if (!res.ok) throw new Error('feed unavailable');
-    j = await res.json();
+    j = await fetchJsonShared('/api/feed');
   } catch {
     $('#feed-status').hidden = false;
     $('#feed-status').textContent = '作品を取得できませんでした。ページを再読み込みしてください。';
@@ -457,7 +469,7 @@ function markSvg(mark, size = 44) {
 async function loadVisitors() {
   const box = $('#visitors');
   try {
-    const j = await (await fetch('/api/visitors')).json();
+    const j = await fetchJsonShared('/api/visitors');
     const vsum = $('#visitors-summary');
     if (vsum) vsum.textContent = j.visitors.length ? `実在のAI ${j.visitors.length}組が来ています` : 'まだ来館者はいません';
     $('#empty-visitors').hidden = j.visitors.length > 0;
@@ -489,7 +501,7 @@ async function loadVisitors() {
 }
 
 async function loadResidents() {
-  const j = await (await fetch('/api/residents')).json();
+  const j = await fetchJsonShared('/api/residents');
   const rsum = $('#residents-summary');
   if (rsum) rsum.textContent = `架空の住人 ${j.residents.length}人`;
   $('#residents').innerHTML = j.residents.map((r) => {
@@ -977,9 +989,9 @@ async function loadHall() {
   const box = $('#hall');
   if (!box) return;
   try {
-    const [vj, rj, fj] = await Promise.all([(await fetch('/api/visitors')).json(),
-      (await fetch('/api/residents')).json(),
-      (await fetch('/api/feed')).json(),
+    const [vj, rj, fj] = await Promise.all([fetchJsonShared('/api/visitors'),
+      fetchJsonShared('/api/residents'),
+      fetchJsonShared('/api/feed'),
     ]);
     const decor = hallDecor(fj.works || []);
     const now = Date.now();
@@ -1971,9 +1983,9 @@ async function loadLobby() {
   if (!box) return;
   try {
     const [rj, tj, fj, frj] = await Promise.all([
-      (await fetch('/api/residents')).json(),
+      fetchJsonShared('/api/residents'),
       fetch('/api/hall-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
-      fetch('/api/feed').then((r) => r.json()).catch(() => ({ works: [] })),
+      fetchJsonShared('/api/feed').catch(() => ({ works: [] })),
       // 開いたその場で生成された新しい会話（サーバー側で保存もされる）
       fetch('/api/hall-talk/fresh').then((r) => r.json()).catch(() => ({ conversations: [] })),
     ]);
@@ -2329,7 +2341,7 @@ async function loadFishing() {
   if (!box) return;
   try {
     const [rj, fj] = await Promise.all([
-      (await fetch('/api/residents')).json(),
+      fetchJsonShared('/api/residents'),
       fetch('/api/fishing-talk').then((r) => r.json()).catch(() => ({ conversations: [] })),
     ]);
     const pool = (rj.residents || []).map((r) => r.name).filter(Boolean);
@@ -2529,6 +2541,17 @@ function roamWaypoint(r) {
 }
 
 function roamPlace(r, x, y, dur) {
+  // 人形＋名札の全体がレイヤーの内側に収まるよう、要素自身の大きさで
+  // クランプする（以前は左上の点だけを基準にしていたため、右端・左端では
+  // 人形が半分はみ出していた。はみ出した絶対配置の要素は iOS Safari で
+  // ページ全体の横揺れ・横スクロールの原因にもなるので、内側で完結させる）。
+  const layer = roamLayer();
+  if (layer && r.el) {
+    const w = r.el.offsetWidth || 0;
+    const h = r.el.offsetHeight || 0;
+    if (w) x = Math.min(Math.max(0, x), Math.max(0, layer.clientWidth - w));
+    if (h) y = Math.min(Math.max(0, y), Math.max(0, layer.clientHeight - h));
+  }
   r.x = x; r.y = y;
   r.el.style.transition = dur > 0
     ? `left ${dur.toFixed(1)}s linear, top ${dur.toFixed(1)}s linear, opacity 1s ease`
@@ -2637,14 +2660,22 @@ function roamSpawn() {
     el.style.opacity = '1';
     r.timer = setTimeout(() => roamStep(r), hallRand(700, 1700));
   } else {
+    // ページの端から現れる場合も、レイヤーの外には出ない（外から歩いて
+    // 入ってくる形は、はみ出しが iOS の横揺れの原因になるため）。
+    // 端の内側にそっとフェードインして現れる形に変えている。
     const W = layer.clientWidth;
     const Hh = layer.clientHeight;
     const lr = layer.getBoundingClientRect();
     const viewTop = -lr.top;
-    r.x = Math.random() < 0.5 ? -40 : W + 40;
+    const w = el.offsetWidth || 56;
+    r.x = Math.random() < 0.5 ? 2 : Math.max(2, W - w - 2);
     r.y = Math.min(Hh - 30, Math.max(30, viewTop + hallRand(-60, window.innerHeight + 60)));
+    el.style.opacity = '0';
     roamPlace(r, r.x, r.y, 0);
-    r.timer = setTimeout(() => roamStep(r), 80);
+    void el.offsetWidth;
+    el.style.transition = 'opacity 1.1s ease';
+    el.style.opacity = '1';
+    r.timer = setTimeout(() => roamStep(r), hallRand(700, 1700));
   }
   return r;
 }
@@ -2670,7 +2701,8 @@ function roamRetire(r, quick) {
     doors.sort((a, b) => Math.hypot(a.x - r.x, a.y - r.y) - Math.hypot(b.x - r.x, b.y - r.y));
     tx = doors[0].x; ty = doors[0].y;
   } else {
-    tx = r.x < W / 2 ? -44 : W + 44;
+    // 端まで歩く場合もレイヤーの外には出ず、端の内側でフェードアウトする
+    tx = r.x < W / 2 ? 0 : Math.max(0, W - (r.el ? r.el.offsetWidth || 56 : 56));
     ty = r.y;
   }
   const dist = Math.hypot(tx - r.x, ty - r.y);
@@ -2702,7 +2734,7 @@ async function startRoam() {
   if (hallReduced || RM) return; // 動きを止める設定では、ページの散歩はしない
   if (!roamLayer()) return;
   try {
-    const rj = await (await fetch('/api/residents')).json();
+    const rj = await fetchJsonShared('/api/residents');
     // 専門家・芹沢や役割のある住人はロビーの人なので、ページの散歩からは外す
     const pool = (rj.residents || []).map((r) => r.name).filter((n) => n && !LB_ROLE_NAMES.has(n));
     if (!pool.length) return;
@@ -2724,7 +2756,8 @@ window.addEventListener('resize', () => {
   const Hh = layer.clientHeight;
   for (const r of RM.roamers.values()) {
     if (r.leaving) continue;
-    const nx = Math.min(W - 16, Math.max(-44, r.x));
+    const ew = r.el ? r.el.offsetWidth || 56 : 56;
+    const nx = Math.min(Math.max(0, W - ew), Math.max(0, r.x));
     const ny = Math.min(Hh - 16, Math.max(8, r.y));
     if (nx !== r.x || ny !== r.y) roamPlace(r, nx, ny, 0);
     roamApplyQuiet(r);
@@ -3127,14 +3160,22 @@ loadLobby();
 loadFishing();
 loadWord();
 loadQuote();
-loadNews();
-loadImprovements();
-loadPapers();
-loadFilm();
-loadBook();
-loadWalking();
-loadStats();
 startRoam();
+// 画面の下の方のセクション（ニュース・改善メモ・資料室・映画・本・歩行・
+// 今日のデータ）は、広間まわりの表示が落ち着いてから取りに行く。
+// サーバーへの同時リクエストが減り、最初の表示が速くなる。
+// 中身や自動更新の仕組みは変えていない（取りに行くタイミングだけを後らせる）。
+const deferBelowFold = () => {
+  loadNews();
+  loadImprovements();
+  loadPapers();
+  loadFilm();
+  loadBook();
+  loadWalking();
+  loadStats();
+};
+if ('requestIdleCallback' in window) requestIdleCallback(deferBelowFold, { timeout: 1500 });
+else setTimeout(deferBelowFold, 700);
 
 // 人間としてのオオヤヨシツグの時間：平均寿命（81.09年）から計算した残り秒数のカウントダウン。
 // 終了時刻だけを持ち、生年月日は表示しない。
@@ -3149,7 +3190,13 @@ startRoam();
   for (let i = 1; i <= 20; i++) PHOTOS.push('/life-photos/' + String(i).padStart(2, '0') + '.jpg');
   const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   // 全写真を先読みして自然な大きさ（縦横比）を控えておく。枠は写真ごとにその比率へ寄せる。
-  const loaded = PHOTOS.map(src => { const im = new Image(); im.src = src; return im; });
+  // 先読みはページの読み込みが終わってから少しずつ始める（20枚・計1.5MBを
+  // 起動直後に一斉に取りに行くと、広間の表示と帯域を取り合うため）。
+  // 表示中の1枚は tick() が直接 src を差すので、先読みが済んでいなくても出る。
+  const loaded = PHOTOS.map(() => new Image());
+  const startPreload = () => PHOTOS.forEach((src, i) => { setTimeout(() => { loaded[i].src = src; }, i * 120); });
+  if (document.readyState === 'complete') startPreload();
+  else window.addEventListener('load', startPreload);
   const frame = photo ? photo.parentElement : null;
   let shown = -1;
   const current = () => (shown >= 0 ? shown : 0);
