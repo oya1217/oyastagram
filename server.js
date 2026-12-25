@@ -28,6 +28,7 @@ const { todaysWord } = require('./lib/word');
 const { todaysQuote } = require('./lib/quote');
 const { quizState, castVote } = require('./lib/quiz');
 const { newsData, improvementsData } = require('./lib/news');
+const { getInfluenceMap, noteFor } = require('./lib/influence');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -522,10 +523,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/residents') {
       pokeResidentLife();
       const works = await store.listWorks();
+      // 現在の「影響」（ニュースや論文を読んで考えが寄っている状態）。
+      // 名簿の小さなメモとしてだけ出す（ページに他の新規表示は足さない）。
+      const influences = await getInfluenceMap();
       const residents = (await store.listResidentsRaw()).map(parseResident).map((r) => {
         // 好みの小さなメモ（名簿の表示と、ロビー／釣り場の顔ぶれの偏り用）
         const a = affinityFor(r, works);
-        return { ...r, affinity: { favorites: a.favoriteTitles, place: a.place } };
+        const inf = influences.get(r.id);
+        return {
+          ...r,
+          affinity: { favorites: a.favoriteTitles, place: a.place },
+          influence: inf ? { kind: inf.kind, label: inf.label, note: noteFor(inf.label) } : null,
+        };
       });
       return sendJson(res, 200, { residents });
     }

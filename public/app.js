@@ -503,6 +503,8 @@ async function loadResidents() {
     const notes = [];
     if (Array.isArray(aff.favorites) && aff.favorites.length) notes.push(`『${aff.favorites[0]}』好き`);
     if (aff.place) notes.push(aff.place);
+    // 「影響」の小さなメモ（ニュースや論文を読んで、最近考えていること）
+    if (r.influence && r.influence.note) notes.push(r.influence.note);
     const note = notes.length ? ` <span class="resident-note">${esc(notes.join('・'))}</span>` : '';
     return `<span class="resident">${esc(r.name)}（${esc(r.country)}・${r.age}歳・${esc(r.occupation)}） ${st}${note}</span>`;
   }).join('');
