@@ -2897,10 +2897,17 @@ window.addEventListener('hashchange', openFoldForHash);
 openFoldForHash();
 
 // ナビの「その他」ドロップダウン: リンクを押したら閉じ、外側を押しても閉じる。
+// 注意: リンクの click ハンドラの中で即座に open=false にすると、押されたリンクが
+// その場で非表示になり、iOS Safari / WKWebView がアンカーへのスクロール自体を
+// 取り消してしまう（「作者の一冊」を押しても移動しない不具合の原因）。
+// ブラウザの標準のアンカー移動が始まってから閉じるよう、少し遅らせる。
 const navMore = document.getElementById('nav-more');
 if (navMore) {
   navMore.querySelectorAll('.nav-more-panel a').forEach(a =>
-    a.addEventListener('click', () => { navMore.open = false; }));
+    a.addEventListener('click', () => {
+      setTimeout(() => { navMore.open = false; }, 80);
+    }));
+  window.addEventListener('hashchange', () => { navMore.open = false; });
   document.addEventListener('click', (e) => {
     if (navMore.open && !navMore.contains(e.target)) navMore.open = false;
   });
