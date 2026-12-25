@@ -32,6 +32,7 @@ const { bookData } = require('./lib/book');
 const { filmData } = require('./lib/film');
 const { getInfluenceMap, noteFor } = require('./lib/influence');
 const { gardenState } = require('./lib/garden');
+const { momentsState } = require('./lib/moments');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -436,6 +437,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/likes') { pokeResidentLife(); return sendJson(res, 200, await likesData()); }
     // 庭の現在状態（植物と生き物）。植える・育てる評価は poke の中で進む。
     if (req.method === 'GET' && p === '/api/garden') { pokeResidentLife(); return sendJson(res, 200, await gardenState()); }
+    // 小さな物語の出来事の現在状態（ロビーの忘れ物／今日の見たことのない魚）。
+    // 記録はシミュレーション側（lib/moments）だけが行い、ここは読むだけ。
+    if (req.method === 'GET' && p === '/api/moments') { return sendJson(res, 200, await momentsState()); }
     if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
     // 今日のニュース（data/news.json）。AIがオオヤヨシツグへの提案として
     // 毎朝選ぶ3件。住人の会話生成も同じデータを lib/news から取る。
