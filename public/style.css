@@ -228,6 +228,7 @@ details.fold[open]>.fold-summary::after{content:"▾"}
 .residents-summary{font-size:14px;font-weight:700}
 .fold-summary .fold-title.small{font-size:16px}
 .fishing-past{margin-top:10px}
+.rally-more{margin-top:6px}
 /* 新しいAIの鑑賞が届いたときの小さな印（点灯する点だけ。数字バッジは付けない） */
 .new-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--red);box-shadow:0 0 7px 2px rgba(239,50,47,.55);margin-left:8px;vertical-align:super;animation:new-dot-pulse 2.2s ease-in-out infinite}
 @keyframes new-dot-pulse{0%,100%{box-shadow:0 0 5px 1px rgba(239,50,47,.4)}50%{box-shadow:0 0 9px 3px rgba(239,50,47,.7)}}
@@ -337,16 +338,20 @@ html[data-phase="night"] .weather-line,html[data-phase="deep"] .weather-line{col
 .hall-art{position:absolute;background:#fffdf6;border:3px solid #8a6b3f;border-radius:3px;padding:3px;box-shadow:0 2px 0 rgba(0,0,0,.15);z-index:0}
 .hall-art img{display:block;width:100%;height:auto;max-height:64px;object-fit:cover}
 .hall-sofa{position:absolute;right:4%;bottom:5px;width:118px;z-index:0}
-.hall-heart{position:absolute;left:10px;top:102px;z-index:1;display:flex;align-items:center;gap:7px;background:rgba(255,254,250,.88);border:2.5px solid var(--ink);border-radius:var(--wonky);padding:5px 11px 5px 8px}
+.hall-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hall-head-main{flex:1 1 auto;min-width:0}
+.hall-heart{position:relative;flex:0 0 auto;margin-top:2px;display:flex;align-items:center;gap:7px;background:rgba(255,254,250,.88);border:2.5px solid var(--ink);border-radius:var(--wonky);padding:5px 11px 5px 8px}
 .hall-heart svg{display:block}
 .hall-heart-count{display:flex;flex-direction:column;align-items:center;line-height:1.1}
 .hall-heart-num{font-size:19px;font-weight:900;min-width:1.2em;text-align:center}
 .hall-heart-label{font-size:9px;font-weight:900;color:var(--soft);letter-spacing:.04em}
 .hall-heart.tapped svg{animation:heart-pulse .7s ease}
 @keyframes heart-pulse{0%{transform:scale(1)}35%{transform:scale(1.3) rotate(-4deg)}70%{transform:scale(.93)}100%{transform:scale(1)}}
-.heart-particle{position:absolute;z-index:15;pointer-events:none;line-height:0;animation:heart-float 1.6s ease-out forwards}
+.heart-particle{position:absolute;left:20px;top:-4px;z-index:15;pointer-events:none;line-height:0;animation:heart-float 1.6s ease-out forwards}
 @keyframes heart-float{0%{transform:translateY(0) scale(.7);opacity:0}18%{opacity:1}100%{transform:translateY(-44px) scale(1.05) rotate(6deg);opacity:0}}
-@media(prefers-reduced-motion:reduce){.hall-heart.tapped svg,.heart-particle{animation:none}}
+.person-heart{position:absolute;top:-16px;left:50%;transform:translateX(-50%);z-index:9;pointer-events:none;line-height:0;animation:person-heart 3s ease forwards}
+@keyframes person-heart{0%{opacity:0;transform:translateX(-50%) translateY(3px) scale(.6)}12%{opacity:1;transform:translateX(-50%) translateY(0) scale(1.12)}24%{transform:translateX(-50%) translateY(0) scale(1)}76%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-4px) scale(1)}}
+@media(prefers-reduced-motion:reduce){.hall-heart.tapped svg,.heart-particle,.person-heart{animation:none}}
 .hall-chip{z-index:1}
 .stats-nums{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 14px;font-size:.95rem}
 .stats-nums b{font-size:1.15rem}
@@ -455,7 +460,7 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
 .p-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;background:var(--white);border:1.5px solid var(--ink);border-radius:var(--wonky);padding:2px 8px 2px 5px}
 .p-fig{display:inline-flex;flex:none;animation:bob 2.8s ease-in-out infinite}
 .p-fic{font-size:10px;font-weight:900;color:var(--deep);background:var(--pink);border:1px solid var(--ink);border-radius:3px;padding:0 3px}
-@media(max-width:850px){.hall{height:180px}.sky-orb{width:46px;height:46px;right:4%}}
+@media(max-width:850px){.hall{height:180px}.sky-orb{width:46px;height:46px;right:4%}.hall-heart{padding:4px 8px 4px 6px;gap:5px}.hall-heart svg{width:31px;height:28px}.hall-heart-num{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.hall-chip,.fig-bob,.p-fig{animation:none}}
 
 /* ---- 広間とロビーを繋ぐ道: 住人が部屋のあいだを歩いて移動する ---- */
