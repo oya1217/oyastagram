@@ -2922,18 +2922,48 @@ function openFoldForHash() {
 window.addEventListener('hashchange', openFoldForHash);
 openFoldForHash();
 
-// ナビの「その他」ドロップダウン: リンクを押したら閉じ、外側を押しても閉じる。
-// 注意: リンクの click ハンドラの中で即座に open=false にすると、押されたリンクが
-// その場で非表示になり、iOS Safari / WKWebView がアンカーへのスクロール自体を
-// 取り消してしまう（「作者の一冊」を押しても移動しない不具合の原因）。
-// ブラウザの標準のアンカー移動が始まってから閉じるよう、少し遅らせる。
+// ナビの「その他」ドロップダウンからの移動は、ブラウザ標準のアンカー移動に
+// 頼らず、JS で対象セクションまでスクロールする。
+// 理由: パネル（<details>）内のリンクは、閉じる処理と競合すると iOS Safari /
+// WKWebView がアンカー移動自体を取り消すことがあり、「80ms 遅らせて閉じる」
+// 対策でも実機（iPhone）で再発した（「作者の一本」「作者の一冊」）。
+// 標準のアンカー移動は一切使わず、こちらで最後まで面倒を見る。
+// 手順: 既定動作を止める → パネルを閉じる → 対象が折りたたみの中にある／
+// 内包する折りたたみを先に開く → レイアウトが落ち着いてからスクロール →
+// history.pushState でハッシュだけを付ける（ネイティブのジャンプはさせない）。
+// /archive.html のような実ページへのリンクは対象外で、通常どおり動かす。
+function scrollToSection(target) {
+  // 対象が閉じた <details> の中にある場合は、祖先をたどってすべて開く。
+  let anc = target.parentElement;
+  while (anc) {
+    if (anc.tagName === 'DETAILS' && !anc.open) anc.open = true;
+    anc = anc.parentElement;
+  }
+  // 対象セクションが内包する折りたたみ（今日のデータ・来館者名簿など）も開く。
+  const inner = target.querySelector('details.fold');
+  if (inner) inner.open = true;
+  // 折りたたみが開くとレイアウトが変わるので、2フレーム待ってからスクロール。
+  // scroll-margin-top（style.css）が効くので上端に余白が残る。
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+}
+
 const navMore = document.getElementById('nav-more');
 if (navMore) {
-  navMore.querySelectorAll('.nav-more-panel a').forEach(a =>
-    a.addEventListener('click', () => {
-      setTimeout(() => { navMore.open = false; }, 80);
-    }));
-  window.addEventListener('hashchange', () => { navMore.open = false; });
+  navMore.querySelectorAll('.nav-more-panel a[href^="#"]').forEach(a => {
+    a.addEventListener('click', (e) => {
+      const target = document.querySelector(a.getAttribute('href'));
+      if (!target) return; // 対象が無ければ標準動作に任せる
+      e.preventDefault();
+      navMore.open = false;
+      scrollToSection(target);
+      try { history.pushState(null, '', a.getAttribute('href')); } catch { /* 付けられなくても移動はする */ }
+    });
+  });
+  // 外側を押したら閉じる。
   document.addEventListener('click', (e) => {
     if (navMore.open && !navMore.contains(e.target)) navMore.open = false;
   });

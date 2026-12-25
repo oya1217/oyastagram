@@ -507,6 +507,12 @@ html[data-phase="deep"] .pond-shine{fill:#5d84b5;opacity:.3}
   .nav-more-btn{font-size:13px;padding:6px 12px;min-height:40px}
 }
 
+/* ---- アンカー移動先の余白 ----
+   JS の scrollIntoView でセクションへ移動したとき、上端が詰まって
+   見えないよう、id を持つ全セクションに余白を持たせる
+   （#film-section「作者の一本」・#book-section「作者の一冊」含む）。 */
+main section[id]{scroll-margin-top:20px}
+
 /* ---- タイトルの読みやすさ: 星と色文字が重なって見にくい問題への対処 ----
    星空そのものは残し、タイトル一帯の背後だけに柔らかい暗い下地（放射状の
    ほの暗さ）を敷いて星を沈め、文字には濃紺の影を足して輪郭を立てる。
