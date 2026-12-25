@@ -27,6 +27,7 @@ const { getWeather, getLastError } = require('./lib/weather');
 const { todaysWord } = require('./lib/word');
 const { todaysQuote } = require('./lib/quote');
 const { quizState, castVote } = require('./lib/quiz');
+const { newsData, improvementsData } = require('./lib/news');
 
 const PORT = process.env.PORT || 3000;
 const OWNER_TOKEN = process.env.OWNER_TOKEN || '';
@@ -86,7 +87,7 @@ function createdMs(s) {
 
 // その場生成の会話（/api/hall-talk/fresh）の共有キャッシュ。
 // 生成バッチはサーバー全体で最大3分に1回まで（DBへの書き込みを抑える）。
-const FRESH_TALK_INTERVAL_MS = 3 * 60 * 1000;
+const FRESH_TALK_INTERVAL_MS = 60 * 1000;
 let freshTalkCache = { at: 0, conversations: [] };
 let freshTalkGenerating = false;
 
@@ -354,6 +355,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/feed') { logAiVisit(); pokeResidentLife(); return sendJson(res, 200, { works: await feedData() }); }    
     if (req.method === 'GET' && p === '/api/stats') { return sendJson(res, 200, await statsData()); }
     if (req.method === 'GET' && p === '/api/papers') { return sendJson(res, 200, { papers: papersData() }); }
+    // 今日のニュース（data/news.json）。AIがオオヤヨシツグへの提案として
+    // 毎朝選ぶ3件。住人の会話生成も同じデータを lib/news から取る。
+    if (req.method === 'GET' && p === '/api/news') { return sendJson(res, 200, { news: newsData() }); }
+    // 機械の改善メモ（data/improvements.json）。サイトを機械の側から
+    // 少しずつ良くするためのメモの一覧（実装は作者と相談して決める）。
+    if (req.method === 'GET' && p === '/api/improvements') { return sendJson(res, 200, { improvements: improvementsData() }); }
     // アクション・ウォーキング（data/walking.json）。作者の実際の日次歩数。
     if (req.method === 'GET' && p === '/api/walking') { return sendJson(res, 200, { days: walkingData() }); }
     // 留守中のできごと：ts（epoch ms）以降に実際に起きたことだけを分類して返す。
@@ -467,13 +474,14 @@ const server = http.createServer(async (req, res) => {
       pokeResidentLife();
       // 閲覧のたびに、その場で作った新しい会話を返す（保存もされる）。
       // サーバー全体で共有キャッシュを持ち、生成は最大でも
-      // FRESH_TALK_INTERVAL_MS に1バッチ（3件）まで。間隔内は前回分を返す。
+      // FRESH_TALK_INTERVAL_MS に1バッチ（4件）まで。間隔内は前回分を返す。
+      // 間隔は短め（60秒）にして、開くたびに新しい会話が前に出るようにする。
       const now = Date.now();
       let generated = false;
       if (!freshTalkGenerating && now - freshTalkCache.at >= FRESH_TALK_INTERVAL_MS) {
         freshTalkGenerating = true;
         try {
-          const convs = await generateFreshConversations(3);
+          const convs = await generateFreshConversations(4);
           if (convs.length) {
             freshTalkCache = { at: now, conversations: convs };
             generated = true;

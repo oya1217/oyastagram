@@ -1777,13 +1777,26 @@ function lbEvent() {
     } else {
       const all = LB.conversations.filter((c) => (c.lines || []).length);
       const unplayed = all.filter((c) => !(LB.freshPlayed && LB.freshPlayed.has(convKey(c))));
-      const usable = unplayed.length ? unplayed : all;
+      // この訪問でプールから再生済みの会話は、ひととおり出るまで繰り返さない
+      // （同じ保存会話の再生ばかりになる、という作者の指摘への対策）。
+      let usable = unplayed.filter((c) => !(LB.playedPool && LB.playedPool.has(convKey(c))));
+      if (!usable.length && unplayed.length) {
+        // ひととおり再生したらリセットする（直前の1件だけは続けて避ける）
+        if (LB.playedPool) {
+          const lastKey = lbCtl.lastConv ? convKey(lbCtl.lastConv) : null;
+          LB.playedPool.clear();
+          if (lastKey) LB.playedPool.add(lastKey);
+        }
+        usable = unplayed.filter((c) => !(LB.playedPool && LB.playedPool.has(convKey(c))));
+      }
+      if (!usable.length) usable = unplayed.length ? unplayed : all;
       if (!usable.length) { lbSchedule(hallRand(6000, 12000)); return; }
       const notLast = usable.filter((c) => c !== lbCtl.lastConv);
       const list = notLast.length ? notLast : usable;
       // プールは新しい順に並んでいる。指数を付けて先頭（新しい側）に寄せる
       const idx = Math.min(list.length - 1, Math.floor(Math.pow(Math.random(), 1.7) * list.length));
       conv = list[idx];
+      if (LB.playedPool) LB.playedPool.add(convKey(conv));
     }
     lbCtl.lastConv = conv;
     const names = [...new Set(conv.lines.map((l) => l.name))];
@@ -1862,7 +1875,7 @@ async function loadLobby() {
     clearTimeout(lbCtl.sipTimer);
     lbCtl.participants.clear();
     lbCtl.bubble = null; lbCtl.bubbleP = null; lbCtl.react = null; lbCtl.reactP = null;
-    LB = { people: new Map(), pool, conversations, freshQueue, freshPlayed: new Set(), target: 0, popTimer: null, seats: [], workTitles, worksMeta, convTimer: null };
+    LB = { people: new Map(), pool, conversations, freshQueue, freshPlayed: new Set(), playedPool: new Set(), target: 0, popTimer: null, seats: [], workTitles, worksMeta, convTimer: null };
     box.innerHTML = lobbyDecor();
     LB.seats = computeSeats(box);
     if ('IntersectionObserver' in window) {
@@ -1898,6 +1911,7 @@ async function loadLobby() {
     LB.popTimer = setTimeout(lbPopulationTick, hallRand(9000, 15000));
     // 開いている間も、新しい会話を取り込み続ける。その場生成（fresh）が
     // 新しく生まれていればキューに足し、保存プールも最新30件に更新する。
+    // 取り込みは90秒ごと（fresh の生成間隔が60秒になったのに合わせる）。
     LB.convTimer = setInterval(async () => {
       try {
         const [t, f] = await Promise.all([
@@ -1913,7 +1927,7 @@ async function loadLobby() {
           if (!LB.freshPlayed.has(k) && !queued.has(k)) { LB.freshQueue.push(c); queued.add(k); }
         }
       } catch { /* 取れなければ今の分で続ける */ }
-    }, 180000);
+    }, 90000);
     // 最初のイベントは開いてすぐ（lbEvent 側で必ず一言になる）
     lbCtl.first = true;
     lbSchedule(hallRand(800, 2000));
@@ -2623,81 +2637,39 @@ async function loadQuote() {
   }
 }
 
-// 今日の2択（/api/quiz）。ふたつとも正解であり、間違えである問い。
-// 人間は1日1回だけ（localStorage でこの端末ぶんを守る）。答える前は
-// 票数を見せない（選ぶ瞬間を曇らせないため）。答えたあとは、自分の選択と
-// ひと言、それに住人（架空）＋人間の両方の票数を出す。
-const QUIZ_LS_KEY = 'oyastagram_quiz_vote';
-function quizSavedVote() {
-  try {
-    const v = JSON.parse(localStorage.getItem(QUIZ_LS_KEY) || 'null');
-    return v && v.date && (v.choice === 'yes' || v.choice === 'no') ? v : null;
-  } catch { return null; }
-}
-function renderQuiz(box, quiz, myChoice) {
-  if (!quiz || !quiz.question) {
-    box.innerHTML = '<p class="muted">今日の2択はお休みです。</p>';
-    return;
-  }
-  const q = quiz.question;
-  if (!myChoice) {
-    box.innerHTML = `<p class="quiz-question">${esc(q.text)}</p>
-      <div class="quiz-choices">
-        <button type="button" data-quiz-choice="yes">はい</button>
-        <button type="button" data-quiz-choice="no">いいえ</button>
-      </div>`;
-    box.querySelectorAll('[data-quiz-choice]').forEach((btn) => {
-      btn.addEventListener('click', () => castQuizVote(btn.dataset.quizChoice));
-    });
-    return;
-  }
-  const r = quiz.residents || { yes: 0, no: 0 };
-  const h = quiz.human_today || { yes: 0, no: 0 };
-  const mine = myChoice === 'yes' ? 'はい' : 'いいえ';
-  box.innerHTML = `<p class="quiz-question">${esc(q.text)}</p>
-    <p class="quiz-verdict">あなたは『${mine}』を選びました。それが正解で、間違いです。</p>
-    <p class="quiz-counts"><span class="quiz-side">はい</span> ${r.yes + h.yes}票（住人${r.yes}票・人間${h.yes}票）<br><span class="quiz-side">いいえ</span> ${r.no + h.no}票（住人${r.no}票・人間${h.no}票）</p>`;
-}
-async function castQuizVote(choice) {
-  const box = $('#quiz');
+// 今日のニュース（/api/news）。AIがオオヤヨシツグへの提案として毎朝選ぶ3件。
+// 日付＋カテゴリのチップ＋タイトル（リンク）＋提案の一言＋出典名で出す。
+async function loadNews() {
+  const box = $('#news');
   if (!box) return;
-  box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
   try {
-    const j = await (await fetch('/api/quiz/vote', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ choice }),
-    })).json();
-    const quiz = j && j.quiz;
-    if (j && j.ok && quiz) {
-      try {
-        localStorage.setItem(QUIZ_LS_KEY, JSON.stringify({ date: quiz.question.date, choice }));
-      } catch {}
-      renderQuiz(box, quiz, choice);
-    } else {
-      // ボット扱い等で記録されなかった場合は、票数なしで選択だけ確定させる
-      try {
-        localStorage.setItem(QUIZ_LS_KEY, JSON.stringify({ date: quizStateCache?.question?.date || '', choice }));
-      } catch {}
-      if (quizStateCache) renderQuiz(box, quizStateCache, choice);
+    const j = await (await fetch('/api/news')).json();
+    const news = j && j.news;
+    if (!news || !(news.items || []).length) {
+      box.innerHTML = '<p class="muted">今日のニュースはまだ届いていません。</p>';
+      return;
     }
+    const dateLabel = news.date ? `<p class="news-date">${esc(news.date)} のニュース</p>` : '';
+    box.innerHTML = dateLabel + news.items.map((it) => `<article class="news-entry"><p class="news-head"><span class="news-cat">${esc(it.category || '')}</span></p><h3 class="news-title"><a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a></h3><p class="news-note">${esc(it.note || '')}</p>${it.source ? `<p class="news-source">出典：${esc(it.source)}</p>` : ''}</article>`).join('');
   } catch {
-    box.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+    box.innerHTML = '<p class="muted">ニュースを取得できませんでした。</p>';
   }
 }
-let quizStateCache = null;
-async function loadQuiz() {
-  const box = $('#quiz');
+
+// 機械の改善メモ（/api/improvements）。機械の側からの観察と提案のメモ。
+async function loadImprovements() {
+  const box = $('#improvements');
   if (!box) return;
   try {
-    const j = await (await fetch('/api/quiz')).json();
-    const quiz = j && j.quiz;
-    quizStateCache = quiz;
-    const saved = quizSavedVote();
-    const mine = saved && quiz && saved.date === quiz.question.date ? saved.choice : null;
-    renderQuiz(box, quiz, mine);
+    const j = await (await fetch('/api/improvements')).json();
+    const list = (j && j.improvements) || [];
+    if (!list.length) {
+      box.innerHTML = '<p class="muted">まだメモはありません。</p>';
+      return;
+    }
+    box.innerHTML = list.map((m) => `<p class="improvement-entry"><span class="improvement-date">${esc(m.date || '')}</span>${esc(m.text || '')}</p>`).join('');
   } catch {
-    box.innerHTML = '<p class="muted">2択を取得できませんでした。</p>';
+    box.innerHTML = '<p class="muted">メモを取得できませんでした。</p>';
   }
 }
 
@@ -2917,7 +2889,8 @@ loadLobby();
 loadFishing();
 loadWord();
 loadQuote();
-loadQuiz();
+loadNews();
+loadImprovements();
 loadPapers();
 loadWalking();
 loadStats();
