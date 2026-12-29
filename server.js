@@ -173,12 +173,23 @@ function baseUrl(req) {
 
 // 資料室の棚（data/papers.json）。更新はファイル編集＋pushのみで、DBは使わない。
 // ファイルが無い・壊れている場合は空の棚として扱う。
+// 棚は最大6本まで: added の古い順（同日はファイルの並び順）に並べ、
+// 新しい6本だけを返す。読み取り側で絞るので、ファイルが一時的に
+// 7本以上になっていても棚の表示は6本を超えない。棚から外れた論文の
+// 世界への効果（world_change）は lib/world_effects の台帳に残るため、
+// ここで外しても住人の変化は消えない。
+const PAPERS_SHELF_MAX = 6;
 function papersData() {
   try {
     const raw = fs.readFileSync(path.join(__dirname, 'data', 'papers.json'), 'utf8');
     const arr = JSON.parse(raw);
     if (!Array.isArray(arr)) return [];
-    return arr.filter((p) => p && p.title && p.url);
+    return arr
+      .filter((p) => p && p.title && p.url)
+      .map((p, i) => ({ p, i }))
+      .sort((a, b) => String(a.p.added || '').localeCompare(String(b.p.added || '')) || a.i - b.i)
+      .map((x) => x.p)
+      .slice(-PAPERS_SHELF_MAX);
   } catch {
     return [];
   }
