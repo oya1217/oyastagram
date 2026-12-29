@@ -184,6 +184,12 @@ label{display:block;font-weight:700}
 .archive-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:14px;margin:0 0 28px}
 .archive-more-fold{margin:0 0 28px}
 .archive-more-fold .archive-grid{margin-bottom:0}
+/* アーカイブ全体の折りたたみ: 見出し帯（.section-title）を summary に載せ、閉じた状態でも帯だけ見せる */
+#archive-block{margin-bottom:28px}
+.archive-summary .section-title{margin-bottom:0}
+.archive-count{font-size:.6em;margin-left:.45em}
+.archive-fold .archive-grid{margin-bottom:0}
+.archive-fold .archive-more-fold{margin-bottom:0}
 .archive-tile{display:flex;flex-direction:column;background:var(--paper);border:var(--outline);border-radius:4px 9px 6px 12px;overflow:hidden;padding:0;cursor:pointer;text-align:left;min-width:0}
 .archive-tile:nth-child(odd){transform:rotate(-.6deg)}
 .archive-tile:nth-child(even){transform:rotate(.5deg)}

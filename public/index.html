@@ -180,10 +180,15 @@
     <div id="works"></div>
     <p id="feed-status" class="muted" role="status">作品を読み込み中…</p>
     <p id="empty-feed" class="muted" hidden>まだ作品がありません。画家の投稿を待っています。</p>
+  </section>
+
+  <section id="archive-section">
     <div id="archive-block" hidden>
-      <h2 class="section-title"><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8" width="17" height="11.5" rx="1"/><path d="M3 8l1.8-4h14.4L21 8"/><path d="M10 12.5h4"/></svg>アーカイブ</h2>
-      <div id="archive-grid" class="archive-grid"></div>
-      <div id="archive-more"></div>
+      <details class="fold archive-fold" id="archive-fold">
+        <summary class="fold-summary archive-summary"><h2 class="section-title"><svg class="sec-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="8" width="17" height="11.5" rx="1"/><path d="M3 8l1.8-4h14.4L21 8"/><path d="M10 12.5h4"/></svg>アーカイブ<span class="archive-count" id="archive-count"></span></h2></summary>
+        <div id="archive-grid" class="archive-grid"></div>
+        <div id="archive-more"></div>
+      </details>
     </div>
   </section>
 

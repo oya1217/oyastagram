@@ -306,8 +306,9 @@ function workHtml(w) {
 }
 
 // 作品は最新作を1点だけ大きく展示し、残りはアーカイブのタイルから開く。
-// アーカイブは新しい順に24点までタイルを並べ、それより古い作品は
-// 折りたたみの向こうに置く。作品は全部残し、見せ方だけを整理する。
+// アーカイブ全体は見出し帯ごと折りたたみ（既定は閉）。開くと新しい順に
+// 24点までタイルを並べ、それより古い作品は内側の折りたたみの向こうに置く。
+// 作品は全部残し、見せ方だけを整理する。
 const ARCHIVE_TILE_LIMIT = 24;
 let feedWorks = [];
 let featuredId = null; // null = 最新作
@@ -404,6 +405,8 @@ function renderFeed() {
   const rest = works.filter((w) => w.id !== featured.id);
   const block = $('#archive-block');
   block.hidden = rest.length === 0;
+  const countEl = $('#archive-count');
+  if (countEl) countEl.textContent = `（全${works.length}点）`;
   const grid = $('#archive-grid');
   const shown = rest.slice(0, ARCHIVE_TILE_LIMIT);
   const older = rest.slice(ARCHIVE_TILE_LIMIT);
