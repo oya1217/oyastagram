@@ -306,6 +306,9 @@ function workHtml(w) {
 }
 
 // 作品は最新作を1点だけ大きく展示し、残りはアーカイブのタイルから開く。
+// アーカイブは新しい順に24点までタイルを並べ、それより古い作品は
+// 折りたたみの向こうに置く。作品は全部残し、見せ方だけを整理する。
+const ARCHIVE_TILE_LIMIT = 24;
 let feedWorks = [];
 let featuredId = null; // null = 最新作
 
@@ -402,8 +405,13 @@ function renderFeed() {
   const block = $('#archive-block');
   block.hidden = rest.length === 0;
   const grid = $('#archive-grid');
-  grid.innerHTML = rest.map(tileHtml).join('');
-  grid.querySelectorAll('[data-work-id]').forEach((t) => {
+  const shown = rest.slice(0, ARCHIVE_TILE_LIMIT);
+  const older = rest.slice(ARCHIVE_TILE_LIMIT);
+  grid.innerHTML = shown.map(tileHtml).join('');
+  $('#archive-more').innerHTML = older.length
+    ? `<details class="fold archive-more-fold"><summary class="fold-summary"><span class="fold-title small">もっと古い作品を見る（あと${older.length}点）</span></summary><div class="archive-grid">${older.map(tileHtml).join('')}</div></details>`
+    : '';
+  block.querySelectorAll('[data-work-id]').forEach((t) => {
     t.addEventListener('click', () => {
       featuredId = Number(t.dataset.workId);
       renderFeed();
