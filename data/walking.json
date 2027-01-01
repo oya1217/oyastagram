@@ -28,5 +28,10 @@
     "date": "2026-12-30",
     "steps": 4716,
     "palette": "winter"
+  },
+  {
+    "date": "2026-12-31",
+    "steps": 892,
+    "palette": "winter"
   }
 ]
